@@ -1,0 +1,2579 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ELO.AI — Plataforma Eleitoral</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500;600&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #030810;
+  --bg2: #060f1e;
+  --bg3: #0a1628;
+  --panel: #0d1f35;
+  --panel2: #112540;
+  --border: #1a3050;
+  --border2: #254060;
+  --cyan: #00d4ff;
+  --cyan2: #00a8cc;
+  --cyan3: #007fa0;
+  --red: #ff3b57;
+  --red2: #cc2040;
+  --green: #00ff88;
+  --green2: #00cc66;
+  --amber: #ffb800;
+  --amber2: #cc8800;
+  --purple: #a855f7;
+  --text: #d0e4f0;
+  --text2: #8aaabf;
+  --text3: #4a6a80;
+  --font-ui: 'Rajdhani', sans-serif;
+  --font-data: 'IBM Plex Mono', monospace;
+  --font-brand: 'Orbitron', monospace;
+  --glow-cyan: 0 0 20px rgba(0,212,255,0.4);
+  --glow-red: 0 0 20px rgba(255,59,87,0.4);
+  --glow-green: 0 0 20px rgba(0,255,136,0.4);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: var(--font-ui);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── GRID BACKGROUND ── */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ── SCREENS ── */
+.screen { display:none; min-height:100vh; position:relative; z-index:1; }
+.screen.active { display:flex; flex-direction:column; }
+
+/* ══════════════════════════════════════
+   LOGIN SCREEN
+══════════════════════════════════════ */
+#screen-login {
+  align-items:center;
+  justify-content:center;
+  background: radial-gradient(ellipse at 50% 50%, #0d2040 0%, #030810 70%);
+}
+
+.login-wrap {
+  display:flex; flex-direction:column; align-items:center; gap:32px;
+  width:380px; padding:48px 40px;
+  background: var(--panel);
+  border:1px solid var(--border2);
+  border-radius:4px;
+  box-shadow: 0 0 60px rgba(0,212,255,0.1), inset 0 1px 0 rgba(255,255,255,0.05);
+  animation: fadeUp 0.6s ease;
+}
+
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(20px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+.brand { text-align:center; }
+.brand-logo {
+  font-family: var(--font-brand);
+  font-size:36px; font-weight:900;
+  color: var(--cyan);
+  letter-spacing:4px;
+  text-shadow: var(--glow-cyan);
+}
+.brand-sub {
+  font-family: var(--font-data);
+  font-size:11px;
+  color: var(--text2);
+  letter-spacing:3px;
+  text-transform:uppercase;
+  margin-top:6px;
+}
+
+.login-form { width:100%; display:flex; flex-direction:column; gap:16px; }
+
+.field label {
+  display:block;
+  font-family: var(--font-data);
+  font-size:11px;
+  color: var(--text2);
+  letter-spacing:2px;
+  text-transform:uppercase;
+  margin-bottom:6px;
+}
+
+.field input {
+  width:100%;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:3px;
+  padding:12px 14px;
+  font-family: var(--font-data);
+  font-size:14px;
+  color: var(--text);
+  outline:none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.field input:focus {
+  border-color: var(--cyan3);
+  box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+}
+
+.btn-primary {
+  width:100%;
+  padding:13px;
+  background: linear-gradient(135deg, var(--cyan3), var(--cyan2));
+  border:none; border-radius:3px;
+  font-family: var(--font-brand);
+  font-size:13px; font-weight:700;
+  letter-spacing:3px;
+  color: #000;
+  cursor:pointer;
+  transition: all 0.2s;
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg, var(--cyan2), var(--cyan));
+  box-shadow: var(--glow-cyan);
+  transform: translateY(-1px);
+}
+
+.login-error {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--red);
+  text-align:center; display:none;
+}
+
+.login-hint {
+  font-family: var(--font-data); font-size:11px;
+  color: var(--text3); text-align:center;
+}
+
+/* ══════════════════════════════════════
+   TOPBAR
+══════════════════════════════════════ */
+.topbar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 24px; height:56px;
+  background: var(--bg2);
+  border-bottom:1px solid var(--border);
+  position:sticky; top:0; z-index:100;
+}
+
+.topbar-brand {
+  display:flex; align-items:center; gap:12px;
+}
+.topbar-logo {
+  font-family: var(--font-brand);
+  font-size:20px; font-weight:900;
+  color: var(--cyan);
+  text-shadow: var(--glow-cyan);
+  cursor:pointer;
+}
+.topbar-module {
+  font-family: var(--font-data);
+  font-size:10px; color: var(--text3);
+  letter-spacing:2px;
+  text-transform:uppercase;
+  padding-left:12px;
+  border-left:1px solid var(--border2);
+}
+
+.topbar-right { display:flex; align-items:center; gap:20px; }
+
+.status-dot {
+  display:flex; align-items:center; gap:6px;
+  font-family: var(--font-data); font-size:11px;
+  color: var(--green);
+}
+.status-dot::before {
+  content:'';
+  width:7px; height:7px; border-radius:50%;
+  background: var(--green);
+  box-shadow: var(--glow-green);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 50% { opacity:0.4; } }
+
+.user-badge {
+  display:flex; align-items:center; gap:8px;
+  font-family: var(--font-data); font-size:11px;
+  color: var(--text2);
+}
+.user-badge span { color: var(--cyan); }
+
+.btn-back, .btn-icon {
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:3px;
+  padding:6px 12px;
+  font-family: var(--font-data);
+  font-size:11px;
+  color: var(--text2);
+  cursor:pointer;
+  transition: all 0.15s;
+  display:flex; align-items:center; gap:6px;
+}
+.btn-back:hover, .btn-icon:hover {
+  border-color: var(--cyan3);
+  color: var(--cyan);
+}
+
+/* ══════════════════════════════════════
+   PORTAL SCREEN
+══════════════════════════════════════ */
+#screen-portal .portal-body {
+  flex:1; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  padding:60px 24px; gap:40px;
+}
+
+.portal-title {
+  text-align:center;
+}
+.portal-title h1 {
+  font-family: var(--font-brand);
+  font-size:32px; font-weight:900;
+  color: var(--text);
+}
+.portal-title p {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text2);
+  letter-spacing:2px; margin-top:8px;
+}
+
+.module-cards {
+  display:flex; gap:24px; flex-wrap:wrap; justify-content:center;
+}
+
+.module-card {
+  width:320px;
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:28px;
+  cursor:pointer;
+  transition: all 0.25s;
+  position:relative;
+  overflow:hidden;
+}
+.module-card::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0; height:2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity:0; transition: opacity 0.25s;
+}
+.module-card:hover {
+  border-color: var(--cyan3);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.4), var(--glow-cyan);
+}
+.module-card:hover::before { opacity:1; }
+
+.module-card .card-icon { font-size:32px; margin-bottom:16px; }
+.module-card h3 {
+  font-family: var(--font-brand);
+  font-size:16px; font-weight:700;
+  color: var(--cyan); letter-spacing:1px;
+  margin-bottom:8px;
+}
+.module-card p {
+  font-size:14px; line-height:1.5;
+  color: var(--text2); margin-bottom:16px;
+}
+.module-card .card-status {
+  display:inline-flex; align-items:center; gap:6px;
+  font-family: var(--font-data); font-size:11px;
+  color: var(--green); letter-spacing:2px;
+}
+.module-card .card-status::before {
+  content:'';
+  width:6px; height:6px; border-radius:50%;
+  background: var(--green);
+  animation: pulse 2s infinite;
+}
+
+/* ══════════════════════════════════════
+   MAIN CONTENT LAYOUT
+══════════════════════════════════════ */
+.content { flex:1; padding:24px; max-width:1400px; width:100%; margin:0 auto; }
+
+/* ── SECTION HEADER ── */
+.section-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:24px;
+}
+.section-title {
+  font-family: var(--font-brand);
+  font-size:18px; letter-spacing:2px;
+  color: var(--text);
+}
+.section-title span { color: var(--cyan); }
+
+/* ── TABS ── */
+.tabs {
+  display:flex; gap:4px; margin-bottom:24px;
+  border-bottom:1px solid var(--border);
+  padding-bottom:0;
+}
+.tab {
+  padding:10px 20px;
+  font-family: var(--font-data);
+  font-size:12px; font-weight:500;
+  letter-spacing:1px;
+  color: var(--text2);
+  cursor:pointer;
+  border-bottom:2px solid transparent;
+  margin-bottom:-1px;
+  transition: all 0.15s;
+  white-space:nowrap;
+}
+.tab:hover { color: var(--text); }
+.tab.active {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan);
+}
+
+.tab-panel { display:none; }
+.tab-panel.active { display:block; }
+
+/* ── CARDS / PANELS ── */
+.card {
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:20px;
+}
+.card-title {
+  font-family: var(--font-data);
+  font-size:11px; letter-spacing:2px;
+  color: var(--text2); text-transform:uppercase;
+  margin-bottom:16px;
+  display:flex; align-items:center; gap:8px;
+}
+.card-title::after {
+  content:''; flex:1; height:1px;
+  background: var(--border);
+}
+
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.grid-3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+.grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; }
+.grid-auto { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px; }
+
+/* ── KPI ── */
+.kpi {
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:18px;
+  position:relative; overflow:hidden;
+}
+.kpi::after {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:2px;
+}
+.kpi.cyan::after { background: var(--cyan); }
+.kpi.red::after { background: var(--red); }
+.kpi.green::after { background: var(--green); }
+.kpi.amber::after { background: var(--amber); }
+.kpi .kpi-label {
+  font-family: var(--font-data);
+  font-size:10px; letter-spacing:2px;
+  color: var(--text2); text-transform:uppercase;
+  margin-bottom:8px;
+}
+.kpi .kpi-value {
+  font-family: var(--font-brand);
+  font-size:28px; font-weight:700;
+}
+.kpi.cyan .kpi-value { color: var(--cyan); }
+.kpi.red .kpi-value { color: var(--red); }
+.kpi.green .kpi-value { color: var(--green); }
+.kpi.amber .kpi-value { color: var(--amber); }
+.kpi .kpi-sub {
+  font-family: var(--font-data);
+  font-size:11px; color: var(--text3);
+  margin-top:4px;
+}
+
+/* ── BADGE ── */
+.badge {
+  display:inline-flex; align-items:center;
+  padding:3px 8px; border-radius:2px;
+  font-family: var(--font-data);
+  font-size:10px; letter-spacing:1px;
+  font-weight:600; text-transform:uppercase;
+}
+.badge.red { background: rgba(255,59,87,0.15); color: var(--red); border:1px solid rgba(255,59,87,0.3); }
+.badge.amber { background: rgba(255,184,0,0.15); color: var(--amber); border:1px solid rgba(255,184,0,0.3); }
+.badge.green { background: rgba(0,255,136,0.15); color: var(--green); border:1px solid rgba(0,255,136,0.3); }
+.badge.cyan { background: rgba(0,212,255,0.15); color: var(--cyan); border:1px solid rgba(0,212,255,0.3); }
+.badge.gray { background: rgba(100,130,150,0.15); color: var(--text2); border:1px solid var(--border); }
+
+/* ── TABLE ── */
+.data-table { width:100%; border-collapse:collapse; }
+.data-table th {
+  font-family: var(--font-data);
+  font-size:10px; letter-spacing:2px;
+  color: var(--text3); text-transform:uppercase;
+  padding:8px 12px; text-align:left;
+  border-bottom:1px solid var(--border);
+}
+.data-table td {
+  padding:12px 12px;
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text);
+  border-bottom:1px solid rgba(26,48,80,0.5);
+}
+.data-table tr:hover td { background: rgba(0,212,255,0.03); }
+.data-table tr:last-child td { border-bottom:none; }
+
+/* ── ALERT ITEMS ── */
+.alert-item {
+  display:flex; gap:12px; align-items:flex-start;
+  padding:14px;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-left-width:3px;
+  border-radius:3px; margin-bottom:8px;
+}
+.alert-item.red { border-left-color: var(--red); }
+.alert-item.amber { border-left-color: var(--amber); }
+.alert-item.green { border-left-color: var(--green); }
+.alert-item.cyan { border-left-color: var(--cyan); }
+.alert-icon { font-size:18px; flex-shrink:0; margin-top:1px; }
+.alert-body h4 {
+  font-family: var(--font-brand);
+  font-size:14px; color: var(--text);
+  margin-bottom:4px;
+}
+.alert-body p {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text2);
+  line-height:1.5;
+}
+.alert-meta {
+  font-family: var(--font-data);
+  font-size:10px; color: var(--text3);
+  margin-top:6px;
+}
+
+/* ── PROGRESS BAR ── */
+.progress-wrap { margin-bottom:12px; }
+.progress-header {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:6px;
+}
+.progress-label {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text);
+}
+.progress-val {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--cyan);
+}
+.progress-bar {
+  height:6px; background: var(--bg3);
+  border-radius:3px; overflow:hidden;
+}
+.progress-fill {
+  height:100%; border-radius:3px;
+  transition: width 1s ease;
+}
+.progress-fill.cyan { background: linear-gradient(90deg, var(--cyan3), var(--cyan)); }
+.progress-fill.green { background: linear-gradient(90deg, var(--green2), var(--green)); }
+.progress-fill.amber { background: linear-gradient(90deg, var(--amber2), var(--amber)); }
+.progress-fill.red { background: linear-gradient(90deg, var(--red2), var(--red)); }
+
+/* ── INTEL FEED ── */
+.intel-feed { display:flex; flex-direction:column; gap:8px; }
+.intel-item {
+  display:flex; gap:12px; align-items:flex-start;
+  padding:12px;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:3px;
+}
+.intel-time {
+  font-family: var(--font-data);
+  font-size:10px; color: var(--text3);
+  min-width:40px; text-align:right;
+  padding-top:2px;
+}
+.intel-dot {
+  width:8px; height:8px; border-radius:50%;
+  margin-top:4px; flex-shrink:0;
+}
+.intel-dot.red { background: var(--red); box-shadow: var(--glow-red); }
+.intel-dot.amber { background: var(--amber); }
+.intel-dot.green { background: var(--green); }
+.intel-dot.cyan { background: var(--cyan); }
+.intel-text {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text2);
+  line-height:1.5;
+}
+.intel-text strong { color: var(--text); }
+
+/* ── CHART CONTAINER ── */
+.chart-box {
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px; padding:20px;
+}
+.chart-box canvas { width:100% !important; }
+
+/* ── BATTLE SCREEN ── */
+.battle-wrap {
+  display:grid; grid-template-columns:1fr auto 1fr; gap:20px; align-items:start;
+}
+.vs-badge {
+  display:flex; align-items:center; justify-content:center;
+  width:60px; height:60px;
+  background: var(--red);
+  border-radius:50%;
+  font-family: var(--font-brand);
+  font-size:16px; font-weight:900;
+  color:#fff;
+  box-shadow: var(--glow-red);
+  margin-top:20px;
+}
+.candidate-panel {
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px; padding:20px;
+}
+.candidate-panel.my-side { border-color: var(--cyan3); }
+.candidate-panel.enemy-side { border-color: var(--red2); }
+.candidate-name {
+  font-family: var(--font-brand);
+  font-size:18px; font-weight:700;
+  margin-bottom:4px;
+}
+.my-side .candidate-name { color: var(--cyan); }
+.enemy-side .candidate-name { color: var(--red); }
+.candidate-party {
+  font-family: var(--font-data);
+  font-size:11px; color: var(--text3);
+  letter-spacing:2px; margin-bottom:16px;
+}
+
+/* ── TERRITORY MAP SVG ── */
+.territory-map {
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px; padding:20px;
+  min-height:400px;
+  display:flex; flex-direction:column;
+}
+.map-svg-wrap {
+  flex:1; display:flex; align-items:center; justify-content:center;
+}
+.territory-circle {
+  transition: all 0.2s;
+  cursor:pointer;
+}
+.territory-circle:hover { opacity:0.8; filter:brightness(1.2); }
+
+/* ── COMMAND HEADER ── */
+.cmd-header {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:16px 24px;
+  background: var(--bg2);
+  border-bottom:1px solid var(--border);
+}
+.cmd-title {
+  font-family: var(--font-brand);
+  font-size:14px; letter-spacing:2px;
+  color: var(--amber);
+}
+.cmd-date {
+  font-family: var(--font-data);
+  font-size:11px; color: var(--text2);
+}
+
+/* ── TEAM CARD ── */
+.team-card {
+  background: var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px; padding:16px;
+  transition: all 0.2s;
+}
+.team-card:hover { border-color: var(--border2); }
+.team-name {
+  font-family: var(--font-brand);
+  font-size:16px; font-weight:700;
+  margin-bottom:4px;
+}
+.team-city {
+  font-family: var(--font-data);
+  font-size:11px; color: var(--text2);
+  margin-bottom:12px;
+}
+.team-stats {
+  display:grid; grid-template-columns:1fr 1fr; gap:8px;
+  margin-bottom:12px;
+}
+.team-stat {
+  text-align:center;
+  padding:8px;
+  background: var(--bg3);
+  border-radius:3px;
+}
+.team-stat-val {
+  font-family: var(--font-brand);
+  font-size:18px; font-weight:700;
+}
+.team-stat-label {
+  font-family: var(--font-data);
+  font-size:10px; color: var(--text3);
+}
+
+/* ── AI INSIGHT BOX ── */
+.ai-box {
+  background: linear-gradient(135deg, rgba(0,212,255,0.06), rgba(0,212,255,0.02));
+  border:1px solid rgba(0,212,255,0.2);
+  border-radius:4px; padding:20px;
+  margin-bottom:16px;
+}
+.ai-box-header {
+  display:flex; align-items:center; gap:8px; margin-bottom:12px;
+}
+.ai-box-header span {
+  font-family: var(--font-data);
+  font-size:11px; letter-spacing:2px;
+  color: var(--cyan); text-transform:uppercase;
+}
+.ai-box p {
+  font-family: var(--font-data);
+  font-size:13px; color: var(--text2);
+  line-height:1.7;
+}
+.ai-box strong { color: var(--text); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position:fixed; inset:0;
+  background: rgba(3,8,16,0.85);
+  z-index:500; display:none;
+  align-items:center; justify-content:center;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.open { display:flex; }
+.modal {
+  background: var(--panel);
+  border:1px solid var(--border2);
+  border-radius:4px;
+  width:600px; max-width:95vw; max-height:85vh;
+  overflow:hidden; display:flex; flex-direction:column;
+  animation: fadeUp 0.3s ease;
+}
+.modal-head {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:16px 20px;
+  border-bottom:1px solid var(--border);
+}
+.modal-head h3 {
+  font-family: var(--font-brand);
+  font-size:14px; letter-spacing:1px; color: var(--cyan);
+}
+.modal-close {
+  background:none; border:none;
+  color: var(--text2); cursor:pointer; font-size:18px;
+  transition: color 0.15s;
+}
+.modal-close:hover { color: var(--text); }
+.modal-body {
+  padding:20px; overflow-y:auto;
+  flex:1;
+}
+
+/* ── FORM ELEMENTS ── */
+.form-row { margin-bottom:16px; }
+.form-row label {
+  display:block;
+  font-family: var(--font-data);
+  font-size:10px; letter-spacing:2px;
+  color: var(--text2); text-transform:uppercase;
+  margin-bottom:6px;
+}
+.form-row input, .form-row select, .form-row textarea {
+  width:100%;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:3px;
+  padding:10px 12px;
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text);
+  outline:none;
+  transition: border-color 0.2s;
+}
+.form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+  border-color: var(--cyan3);
+}
+.form-row select option { background: var(--bg3); }
+.form-row textarea { resize:vertical; min-height:80px; }
+
+.btn-sm {
+  padding:7px 14px;
+  font-family: var(--font-data);
+  font-size:11px; letter-spacing:1px;
+  border-radius:3px; cursor:pointer;
+  transition: all 0.15s; border:1px solid;
+}
+.btn-cyan {
+  background: rgba(0,212,255,0.1);
+  border-color: var(--cyan3); color: var(--cyan);
+}
+.btn-cyan:hover { background: rgba(0,212,255,0.2); box-shadow: var(--glow-cyan); }
+.btn-red {
+  background: rgba(255,59,87,0.1);
+  border-color: var(--red2); color: var(--red);
+}
+.btn-red:hover { background: rgba(255,59,87,0.2); }
+.btn-green {
+  background: rgba(0,255,136,0.1);
+  border-color: var(--green2); color: var(--green);
+}
+.btn-green:hover { background: rgba(0,255,136,0.2); }
+.btn-amber {
+  background: rgba(255,184,0,0.1);
+  border-color: var(--amber2); color: var(--amber);
+}
+.btn-amber:hover { background: rgba(255,184,0,0.2); }
+
+.flex-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.flex-between { display:flex; justify-content:space-between; align-items:center; }
+.mt-16 { margin-top:16px; }
+.mb-16 { margin-bottom:16px; }
+.gap-8 { gap:8px; }
+
+/* ── TICKER ── */
+.ticker {
+  background: var(--bg2);
+  border-bottom:1px solid var(--border);
+  padding:6px 0; overflow:hidden;
+}
+.ticker-inner {
+  display:flex; gap:40px;
+  animation: ticker 30s linear infinite;
+  white-space:nowrap;
+}
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-item {
+  font-family: var(--font-data);
+  font-size:11px; color: var(--text2);
+  display:flex; align-items:center; gap:6px;
+}
+.ticker-item .t-label { color: var(--cyan); font-weight:500; }
+.ticker-item .t-val { color: var(--text); }
+.ticker-sep { color: var(--border2); }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--cyan3); }
+
+/* ── RANKING ── */
+.rank-item {
+  display:flex; align-items:center; gap:12px;
+  padding:12px;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:3px; margin-bottom:6px;
+  transition: all 0.15s;
+}
+.rank-item:hover { border-color: var(--border2); }
+.rank-num {
+  font-family: var(--font-brand);
+  font-size:16px; font-weight:700;
+  color: var(--text3); min-width:28px;
+}
+.rank-num.top3 { color: var(--amber); }
+.rank-info { flex:1; }
+.rank-name {
+  font-family: var(--font-brand);
+  font-size:15px; color: var(--text); margin-bottom:2px;
+}
+.rank-sub {
+  font-family: var(--font-data);
+  font-size:11px; color: var(--text2);
+}
+.rank-bar-wrap { width:120px; }
+.rank-bar {
+  height:4px; background: var(--bg);
+  border-radius:2px; overflow:hidden; margin-bottom:4px;
+}
+.rank-bar-fill { height:100%; border-radius:2px; }
+.rank-val {
+  font-family: var(--font-data);
+  font-size:10px; color: var(--text3);
+  text-align:right;
+}
+
+/* ── NARRATIVE TAG ── */
+.narrative-cloud { display:flex; flex-wrap:wrap; gap:8px; }
+.narrative-tag {
+  padding:6px 12px;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:2px;
+  font-family: var(--font-data);
+  font-size:11px; cursor:pointer;
+  transition: all 0.15s;
+}
+.narrative-tag:hover { border-color: var(--cyan3); color: var(--cyan); }
+.narrative-tag.my { border-color: rgba(0,212,255,0.3); color: var(--cyan2); }
+.narrative-tag.enemy { border-color: rgba(255,59,87,0.3); color: var(--red); }
+
+/* ── ORDER OF DAY ── */
+.action-item {
+  display:flex; gap:12px; align-items:flex-start;
+  padding:14px;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:3px; margin-bottom:8px;
+}
+.action-priority {
+  font-family: var(--font-brand);
+  font-size:11px; font-weight:700;
+  letter-spacing:1px; min-width:80px;
+  text-align:center; padding:3px;
+  border-radius:2px;
+}
+.action-priority.urgente { background: rgba(255,59,87,0.15); color: var(--red); border:1px solid var(--red2); }
+.action-priority.alto { background: rgba(255,184,0,0.15); color: var(--amber); border:1px solid var(--amber2); }
+.action-priority.medio { background: rgba(0,212,255,0.1); color: var(--cyan); border:1px solid var(--cyan3); }
+.action-body h4 {
+  font-family: var(--font-brand);
+  font-size:14px; color: var(--text); margin-bottom:4px;
+}
+.action-body p {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text2); line-height:1.5;
+}
+.action-check {
+  margin-left:auto; flex-shrink:0;
+  width:22px; height:22px;
+  background: var(--bg);
+  border:1px solid var(--border);
+  border-radius:3px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition: all 0.15s;
+  font-size:12px;
+}
+.action-check.done {
+  background: rgba(0,255,136,0.1);
+  border-color: var(--green2);
+  color: var(--green);
+}
+
+/* ── DOSSIÊ MODAL ── */
+.dossie-content {
+  font-family: var(--font-data);
+  font-size:12px; color: var(--text2);
+  line-height:1.8; white-space:pre-wrap;
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width:768px) {
+  .grid-3, .grid-4 { grid-template-columns:1fr 1fr; }
+  .grid-2 { grid-template-columns:1fr; }
+  .battle-wrap { grid-template-columns:1fr; }
+  .vs-badge { display:none; }
+  .module-cards { flex-direction:column; align-items:center; }
+  .module-card { width:100%; max-width:400px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: LOGIN
+════════════════════════════════════════════ -->
+<div id="screen-login" class="screen active">
+  <div class="login-wrap">
+    <div class="brand">
+      <div class="brand-logo">ELO.AI</div>
+      <div class="brand-sub">⚡ Radar Eleitoral</div>
+    </div>
+    <div style="width:100%; height:1px; background:var(--border);"></div>
+    <div class="login-form">
+      <p style="font-family:var(--font-data);font-size:12px;color:var(--text2);text-align:center;letter-spacing:1px;">Acesse sua conta</p>
+      <div class="field">
+        <label>Usuário</label>
+        <input type="text" id="inp-user" placeholder="usuário" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Senha</label>
+        <input type="password" id="inp-pass" placeholder="••••••••">
+      </div>
+      <div class="login-error" id="login-error">⚠ Usuário ou senha inválidos</div>
+      <button class="btn-primary" onclick="doLogin()">ENTRAR</button>
+    </div>
+    <div class="login-hint">admin / admin123 &nbsp;|&nbsp; demo / demo</div>
+    <div style="font-family:var(--font-data);font-size:10px;color:var(--text3);">ELO.AI © 2026 • Tecnologia Eleitoral</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: PORTAL
+════════════════════════════════════════════ -->
+<div id="screen-portal" class="screen">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo">ELO.AI</div>
+      <div class="topbar-module">Portal Central</div>
+    </div>
+    <div class="topbar-right">
+      <div class="status-dot">SISTEMA ATIVO</div>
+      <div class="user-badge">
+        <span id="portal-user-name">—</span>
+        <div class="btn-back" onclick="doLogout()">⏻ Sair</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ticker -->
+  <div class="ticker">
+    <div class="ticker-inner" id="ticker-inner"></div>
+  </div>
+
+  <div class="portal-body">
+    <div class="portal-title">
+      <h1>Bem-vindo ao ELO.AI</h1>
+      <p>Selecione o módulo para acessar. Todos os dados são atualizados em tempo real.</p>
+    </div>
+    <div class="module-cards">
+      <div class="module-card" onclick="showScreen('sentinela')">
+        <div class="card-icon">🛡️</div>
+        <h3>Sentinela Eleitoral</h3>
+        <p>Monitoramento de conformidade legal e prestação de contas. Fiscalização automatizada com alertas de irregularidades baseados na Lei 9.504/97.</p>
+        <div class="card-status">ATIVO</div>
+      </div>
+      <div class="module-card" onclick="showScreen('radar')">
+        <div class="card-icon">📡</div>
+        <h3>Radar Estratégico</h3>
+        <p>Inteligência de campanha com análise de pesquisas, mapeamento de adversários, tendências eleitorais e oportunidades de crescimento por território.</p>
+        <div class="card-status">ATIVO</div>
+      </div>
+      <div class="module-card" onclick="showScreen('comando')">
+        <div class="card-icon">⚔️</div>
+        <h3>Comando Eleitoral</h3>
+        <p>Centro de operações da campanha. Equipes em campo, mapa territorial, ações do dia e projeção de votos em tempo real.</p>
+        <div class="card-status">ATIVO</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: SENTINELA ELEITORAL
+════════════════════════════════════════════ -->
+<div id="screen-sentinela" class="screen">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo">ELO.AI</div>
+      <div class="topbar-module">🛡️ Sentinela Eleitoral</div>
+    </div>
+    <div class="topbar-right">
+      <div class="status-dot">FISCALIZAÇÃO ATIVA</div>
+      <div class="btn-back" onclick="showScreen('portal')">← Portal</div>
+      <button class="btn-sm btn-cyan" onclick="openModal('modal-add-alert')">+ Novo Alerta</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- KPIs -->
+    <div class="grid-4 mb-16">
+      <div class="kpi red">
+        <div class="kpi-label">Alertas Críticos</div>
+        <div class="kpi-value" id="kpi-alertas-criticos">—</div>
+        <div class="kpi-sub">Requerem ação imediata</div>
+      </div>
+      <div class="kpi amber">
+        <div class="kpi-label">Flags Jurídicos</div>
+        <div class="kpi-value" id="kpi-flags">—</div>
+        <div class="kpi-sub">Irregularidades detectadas</div>
+      </div>
+      <div class="kpi cyan">
+        <div class="kpi-label">Candidatos Monitorados</div>
+        <div class="kpi-value" id="kpi-candidatos-mon">—</div>
+        <div class="kpi-sub">Sob análise contínua</div>
+      </div>
+      <div class="kpi green">
+        <div class="kpi-label">Servidores Identificados</div>
+        <div class="kpi-value" id="kpi-servidores">—</div>
+        <div class="kpi-sub">Em horário de expediente</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('sentinela','painel')">🛡️ Painel de Alertas</div>
+      <div class="tab" onclick="switchTab('sentinela','ranking')">📊 Ranking por Candidato</div>
+      <div class="tab" onclick="switchTab('sentinela','flags')">⚠️ Flags Jurídicos</div>
+      <div class="tab" onclick="switchTab('sentinela','escritorio')">🧠 Escritório de Inteligência</div>
+    </div>
+
+    <!-- TAB: PAINEL DE ALERTAS -->
+    <div class="tab-panel active" id="sentinela-painel">
+      <div class="grid-2">
+        <div>
+          <div class="card-title">Alertas Ativos</div>
+          <div id="alertas-list"></div>
+        </div>
+        <div>
+          <div class="chart-box">
+            <div class="card-title">Alertas por Tipo</div>
+            <canvas id="chart-alertas" height="220"></canvas>
+          </div>
+          <div class="chart-box mt-16">
+            <div class="card-title">Timeline de Ocorrências</div>
+            <canvas id="chart-timeline" height="160"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: RANKING -->
+    <div class="tab-panel" id="sentinela-ranking">
+      <div class="ai-box">
+        <div class="ai-box-header">⚡ <span>ELO Neural Engine — Análise de Atividade</span></div>
+        <p>Candidatos ranqueados por quantidade de comentários de servidores públicos em <strong>horário de expediente</strong>. Alta concentração pode indicar uso da máquina pública.</p>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="card-title">Ranking — Servidores por Candidato</div>
+          <div id="ranking-list"></div>
+        </div>
+        <div>
+          <div class="chart-box">
+            <div class="card-title">Distribuição por Órgão</div>
+            <canvas id="chart-orgaos" height="300"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: FLAGS JURÍDICOS -->
+    <div class="tab-panel" id="sentinela-flags">
+      <div class="flex-between mb-16">
+        <div class="card-title" style="margin:0">Irregularidades Detectadas — Lei 9.504/97</div>
+        <button class="btn-sm btn-red" onclick="openModal('modal-add-flag')">+ Adicionar Flag</button>
+      </div>
+      <div id="flags-table-wrap">
+        <table class="data-table" id="flags-table">
+          <thead>
+            <tr>
+              <th>Candidato</th>
+              <th>Tipo</th>
+              <th>Artigo</th>
+              <th>Data</th>
+              <th>Gravidade</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="flags-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB: ESCRITÓRIO DE INTELIGÊNCIA -->
+    <div class="tab-panel" id="sentinela-escritorio">
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <div class="card-title">⚡ Gerar Dossiê Automático</div>
+            <div class="form-row">
+              <label>Selecionar Candidato</label>
+              <select id="dossie-candidato"></select>
+            </div>
+            <div class="form-row">
+              <label>Período de Análise</label>
+              <select id="dossie-periodo">
+                <option value="7">Últimos 7 dias</option>
+                <option value="14">Últimos 14 dias</option>
+                <option value="30" selected>Últimos 30 dias</option>
+                <option value="90">Últimos 90 dias</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Foco do Dossiê</label>
+              <select id="dossie-foco">
+                <option value="geral">Análise Geral</option>
+                <option value="financeiro">Financeiro / Prestação de Contas</option>
+                <option value="servidor">Uso de Servidores Públicos</option>
+                <option value="propaganda">Propaganda Antecipada</option>
+              </select>
+            </div>
+            <button class="btn-sm btn-cyan" style="width:100%;padding:10px" onclick="gerarDossie()">⚡ GERAR DOSSIÊ</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Dossiê Gerado</div>
+          <div id="dossie-output" class="dossie-content" style="color:var(--text3);font-size:12px;">
+            Selecione um candidato e clique em "Gerar Dossiê" para iniciar a análise automatizada.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: RADAR ESTRATÉGICO
+════════════════════════════════════════════ -->
+<div id="screen-radar" class="screen">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo">ELO.AI</div>
+      <div class="topbar-module">📡 Radar Estratégico</div>
+    </div>
+    <div class="topbar-right">
+      <div class="status-dot" id="radar-processing">ANALISANDO EM TEMPO REAL</div>
+      <div class="btn-back" onclick="showScreen('portal')">← Portal</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- Config bar -->
+    <div class="card mb-16" style="padding:14px">
+      <div class="flex-row">
+        <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">EU SOU:</div>
+        <select id="radar-my" style="background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:6px 10px;font-family:var(--font-data);font-size:12px;color:var(--text);outline:none" onchange="renderRadar()"></select>
+        <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">ADVERSÁRIO:</div>
+        <select id="radar-adv" style="background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:6px 10px;font-family:var(--font-data);font-size:12px;color:var(--text);outline:none" onchange="renderRadar()"></select>
+        <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">PERÍODO:</div>
+        <div class="tabs" style="margin:0;border:none;padding:0;gap:4px">
+          <div class="tab active" onclick="setRadarPeriod(this,'hoje')" style="padding:6px 12px">Hoje</div>
+          <div class="tab" onclick="setRadarPeriod(this,'7d')" style="padding:6px 12px">7 dias</div>
+          <div class="tab" onclick="setRadarPeriod(this,'14d')" style="padding:6px 12px">14 dias</div>
+          <div class="tab" onclick="setRadarPeriod(this,'30d')" style="padding:6px 12px">30 dias</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Module tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('radar','batalha')">⚔️ Campo de Batalha</div>
+      <div class="tab" onclick="switchTab('radar','evolucao')">📈 Evolução</div>
+      <div class="tab" onclick="switchTab('radar','territorio')">🗺️ Território</div>
+      <div class="tab" onclick="switchTab('radar','narrativas')">💬 Narrativas</div>
+    </div>
+
+    <!-- BATALHA -->
+    <div class="tab-panel active" id="radar-batalha">
+      <div class="battle-wrap" id="battle-wrap">
+        <!-- rendered by JS -->
+      </div>
+    </div>
+
+    <!-- EVOLUÇÃO -->
+    <div class="tab-panel" id="radar-evolucao">
+      <div class="grid-2">
+        <div class="chart-box">
+          <div class="card-title">Sentimento ao Longo do Tempo ⚡ ELO</div>
+          <canvas id="chart-sentimento" height="250"></canvas>
+        </div>
+        <div class="chart-box">
+          <div class="card-title">Volume de Menções por Plataforma</div>
+          <canvas id="chart-mencoes" height="250"></canvas>
+        </div>
+      </div>
+      <div class="chart-box mt-16">
+        <div class="card-title">Comparativo de Aprovação — 30 dias</div>
+        <canvas id="chart-aprovacao" height="180"></canvas>
+      </div>
+    </div>
+
+    <!-- TERRITÓRIO -->
+    <div class="tab-panel" id="radar-territorio">
+      <div class="grid-2">
+        <div class="territory-map">
+          <div class="card-title">Notícias por Município ⚡ ELO</div>
+          <div class="map-svg-wrap">
+            <svg id="territory-svg" viewBox="0 0 500 420" width="100%" height="380" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="flex-row mt-16 gap-8" style="font-family:var(--font-data);font-size:11px">
+            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--cyan);border-radius:50%;display:inline-block"></span> Favorável</span>
+            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--red);border-radius:50%;display:inline-block"></span> Adversário</span>
+            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--text3);border-radius:50%;display:inline-block"></span> Neutro</span>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-title">Mapa de Forças por Município</div>
+            <div id="territorio-table"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NARRATIVAS -->
+    <div class="tab-panel" id="radar-narrativas">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Minhas Narrativas ⚡ ELO</div>
+          <div id="narrativas-minha" class="narrative-cloud"></div>
+          <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+            <div style="font-family:var(--font-data);font-size:11px;color:var(--text2);margin-bottom:8px">+ Adicionar Narrativa</div>
+            <div class="flex-row">
+              <input type="text" id="inp-narrativa" placeholder="Nova narrativa..." style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:8px;font-family:var(--font-data);font-size:12px;color:var(--text);outline:none">
+              <button class="btn-sm btn-cyan" onclick="addNarrativa('minha')">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Narrativas do Adversário ⚡ ELO</div>
+          <div id="narrativas-adv" class="narrative-cloud"></div>
+        </div>
+      </div>
+      <div class="ai-box mt-16">
+        <div class="ai-box-header">⚡ <span>ELO Neural Engine — Análise de Narrativas</span></div>
+        <p id="narrativa-analise"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: COMANDO ELEITORAL
+════════════════════════════════════════════ -->
+<div id="screen-comando" class="screen">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo">ELO.AI</div>
+      <div class="topbar-module">⚔️ Comando Eleitoral</div>
+    </div>
+    <div class="topbar-right">
+      <div id="cmd-datetime" style="font-family:var(--font-data);font-size:11px;color:var(--text2)"></div>
+      <div class="status-dot">COMANDO ATIVO</div>
+      <div class="btn-back" onclick="showScreen('portal')">← Portal</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- KPIs -->
+    <div class="grid-4 mb-16">
+      <div class="kpi cyan">
+        <div class="kpi-label">Meta</div>
+        <div class="kpi-value" id="cmd-meta">45K</div>
+        <div class="kpi-sub">votos necessários</div>
+      </div>
+      <div class="kpi green">
+        <div class="kpi-label">Controlados</div>
+        <div class="kpi-value" id="cmd-controlados">—</div>
+        <div class="kpi-sub" id="cmd-pct-meta">—% da meta</div>
+      </div>
+      <div class="kpi amber">
+        <div class="kpi-label">Projeção Atual</div>
+        <div class="kpi-value" id="cmd-projecao">—</div>
+        <div class="kpi-sub">no ritmo atual</div>
+      </div>
+      <div class="kpi red">
+        <div class="kpi-label">Déficit</div>
+        <div class="kpi-value" id="cmd-deficit">—</div>
+        <div class="kpi-sub">votos faltantes</div>
+      </div>
+    </div>
+
+    <!-- Meta progress -->
+    <div class="card mb-16">
+      <div class="card-title">🎯 Meta de Votos</div>
+      <div class="flex-between mb-16">
+        <div>
+          <div style="font-family:var(--font-brand);font-size:28px;color:var(--cyan)" id="cmd-progress-val">—</div>
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">de <span id="cmd-progress-total">45.000</span> votos</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:var(--font-brand);font-size:22px;color:var(--amber)" id="cmd-progress-pct">—%</div>
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">da meta atingida</div>
+        </div>
+      </div>
+      <div class="progress-bar" style="height:12px">
+        <div class="progress-fill cyan" id="cmd-progress-bar" style="width:0%"></div>
+      </div>
+      <div class="flex-between mt-16" style="font-family:var(--font-data);font-size:11px;color:var(--text3)">
+        <span>0</span>
+        <button class="btn-sm btn-cyan" onclick="openModal('modal-update-votos')">✎ Atualizar Votos</button>
+        <span id="cmd-meta-label">45.000 🏆</span>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('comando','briefing')">🧠 Briefing Comando</div>
+      <div class="tab" onclick="switchTab('comando','mapa')">🗺️ Mapa de Operações</div>
+      <div class="tab" onclick="switchTab('comando','equipes')">👥 Análise de Equipes</div>
+      <div class="tab" onclick="switchTab('comando','stats')">📊 Estatísticas</div>
+      <div class="tab" onclick="switchTab('comando','acoes')">⚡ Ações do Dia</div>
+    </div>
+
+    <!-- BRIEFING -->
+    <div class="tab-panel active" id="comando-briefing">
+      <div class="ai-box">
+        <div class="ai-box-header">🧠 <span>Análise Comando Eleitoral — Panorama da Campanha</span></div>
+        <div id="cmd-briefing-text"></div>
+      </div>
+      <div class="card-title">⚡ Insights Estratégicos — Gerados por Comando Eleitoral</div>
+      <div id="cmd-insights"></div>
+    </div>
+
+    <!-- MAPA DE OPERAÇÕES -->
+    <div class="tab-panel" id="comando-mapa">
+      <div class="grid-2">
+        <div class="territory-map">
+          <div class="card-title">Mapa Territorial de Operações</div>
+          <div class="map-svg-wrap">
+            <svg id="cmd-map-svg" viewBox="0 0 500 420" width="100%" height="380" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="flex-row mt-16 gap-8" style="font-family:var(--font-data);font-size:11px">
+            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--green);border-radius:2px;display:inline-block"></span> Consolidado</span>
+            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--amber);border-radius:2px;display:inline-block"></span> Em Disputa</span>
+            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--red);border-radius:2px;display:inline-block"></span> Abandonado</span>
+          </div>
+        </div>
+        <div>
+          <div class="card-title">Intel em Tempo Real</div>
+          <div id="intel-feed" class="intel-feed"></div>
+          <div class="ai-box mt-16">
+            <div class="ai-box-header">🧠 <span>Recomendação Comando</span></div>
+            <p id="cmd-mapa-rec"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EQUIPES -->
+    <div class="tab-panel" id="comando-equipes">
+      <div class="flex-between mb-16">
+        <div class="flex-row">
+          <span class="badge green" id="eq-ativas-badge">— ATIVAS</span>
+          <span class="badge amber" id="eq-lentas-badge">— LENTAS</span>
+          <span class="badge red" id="eq-paradas-badge">— PARADAS</span>
+        </div>
+        <button class="btn-sm btn-cyan" onclick="openModal('modal-add-equipe')">+ Nova Equipe</button>
+      </div>
+      <div class="grid-auto" id="equipes-grid"></div>
+      <div class="ai-box mt-16">
+        <div class="ai-box-header">🧠 <span>Síntese do Comando — Performance das Equipes</span></div>
+        <p id="equipes-sintese"></p>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div class="tab-panel" id="comando-stats">
+      <div class="grid-2">
+        <div class="chart-box">
+          <div class="card-title">Projeção de Votos — Cenários</div>
+          <canvas id="chart-cenarios" height="280"></canvas>
+        </div>
+        <div class="chart-box">
+          <div class="card-title">Mobilização Semanal por Equipe</div>
+          <canvas id="chart-mobilizacao" height="280"></canvas>
+        </div>
+      </div>
+      <div class="grid-3 mt-16">
+        <div class="card">
+          <div class="card-title">Cenário Pessimista</div>
+          <div style="font-family:var(--font-brand);font-size:30px;color:var(--red)" id="stat-pess">—</div>
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">Se mantiver ritmo atual sem reativar territórios</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Cenário Realista</div>
+          <div style="font-family:var(--font-brand);font-size:30px;color:var(--amber)" id="stat-real">—</div>
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">Se reativar territórios + aumentar ritmo em 20%</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Cenário Otimista</div>
+          <div style="font-family:var(--font-brand);font-size:30px;color:var(--green)" id="stat-otim">—</div>
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)">Se executar todas ações recomendadas</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AÇÕES DO DIA -->
+    <div class="tab-panel" id="comando-acoes">
+      <div class="flex-between mb-16">
+        <div>
+          <div style="font-family:var(--font-brand);font-size:16px;letter-spacing:1px;">⚡ Ordem do Dia</div>
+          <div style="font-family:var(--font-data);font-size:11px;color:var(--text2)" id="acoes-generated-at"></div>
+        </div>
+        <div class="flex-row">
+          <button class="btn-sm btn-amber" onclick="openModal('modal-add-acao')">+ Nova Ação</button>
+          <button class="btn-sm btn-cyan" onclick="gerarOrdemDia()">⚡ Regenerar Briefing</button>
+        </div>
+      </div>
+      <div class="ai-box">
+        <div class="ai-box-header">🧠 <span>Resumo Executivo</span></div>
+        <p id="acoes-resumo"></p>
+      </div>
+      <div id="acoes-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     MODALS
+════════════════════════════════════════════ -->
+
+<!-- Modal: Add Alert -->
+<div class="modal-overlay" id="modal-add-alert">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>+ Novo Alerta de Conformidade</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-alert')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row"><label>Candidato</label><input type="text" id="al-candidato" placeholder="Nome do candidato"></div>
+      <div class="form-row"><label>Tipo de Alerta</label>
+        <select id="al-tipo">
+          <option>Uso da Máquina Pública</option>
+          <option>Propaganda Antecipada</option>
+          <option>Financiamento Irregular</option>
+          <option>Abuso de Poder Econômico</option>
+          <option>Corrupção Eleitoral</option>
+          <option>Captação Ilícita de Sufrágio</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Gravidade</label>
+        <select id="al-gravidade">
+          <option value="red">🔴 Crítico</option>
+          <option value="amber">🟡 Moderado</option>
+          <option value="cyan">🔵 Informativo</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Descrição</label><textarea id="al-descricao" placeholder="Descreva a irregularidade detectada..."></textarea></div>
+      <div class="form-row"><label>Fonte</label><input type="text" id="al-fonte" placeholder="Fonte da informação"></div>
+      <div class="flex-row" style="justify-content:flex-end">
+        <button class="btn-sm btn-cyan" onclick="addAlerta()">✓ Salvar Alerta</button>
+        <button class="btn-sm" style="border:1px solid var(--border);color:var(--text2)" onclick="closeModal('modal-add-alert')">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Flag -->
+<div class="modal-overlay" id="modal-add-flag">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>+ Novo Flag Jurídico</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-flag')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row"><label>Candidato</label><input type="text" id="fl-candidato" placeholder="Nome do candidato"></div>
+      <div class="form-row"><label>Tipo de Infração</label>
+        <select id="fl-tipo">
+          <option>Propaganda Antecipada</option>
+          <option>Abuso de Poder Econômico</option>
+          <option>Uso Indevido de Servidor</option>
+          <option>Captação de Votos</option>
+          <option>Financiamento Ilegal</option>
+          <option>Conduta Vedada</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Artigo da Lei 9.504/97</label><input type="text" id="fl-artigo" placeholder="Ex: Art. 73, §I"></div>
+      <div class="form-row"><label>Gravidade</label>
+        <select id="fl-gravidade">
+          <option value="red">Alta</option>
+          <option value="amber">Média</option>
+          <option value="cyan">Baixa</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Evidências</label><textarea id="fl-evidencias" placeholder="Descreva as evidências encontradas..."></textarea></div>
+      <div class="flex-row" style="justify-content:flex-end">
+        <button class="btn-sm btn-red" onclick="addFlag()">✓ Registrar Flag</button>
+        <button class="btn-sm" style="border:1px solid var(--border);color:var(--text2)" onclick="closeModal('modal-add-flag')">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Equipe -->
+<div class="modal-overlay" id="modal-add-equipe">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>+ Nova Equipe de Campo</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-equipe')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row"><label>Nome da Equipe</label><input type="text" id="eq-nome" placeholder="Ex: Equipe Delta"></div>
+      <div class="form-row"><label>Município</label><input type="text" id="eq-cidade" placeholder="Ex: Vilhena"></div>
+      <div class="form-row"><label>Coordenador</label><input type="text" id="eq-coord" placeholder="Nome do coordenador"></div>
+      <div class="form-row"><label>Tamanho da Equipe</label><input type="number" id="eq-tam" placeholder="Nº de membros" min="1" max="200"></div>
+      <div class="form-row"><label>Status</label>
+        <select id="eq-status">
+          <option value="ativa">Ativa</option>
+          <option value="lenta">Lenta</option>
+          <option value="parada">Parada</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Meta de Eleitores</label><input type="number" id="eq-meta" placeholder="Meta de eleitores contactados"></div>
+      <div class="flex-row" style="justify-content:flex-end">
+        <button class="btn-sm btn-green" onclick="addEquipe()">✓ Criar Equipe</button>
+        <button class="btn-sm" style="border:1px solid var(--border);color:var(--text2)" onclick="closeModal('modal-add-equipe')">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Ação -->
+<div class="modal-overlay" id="modal-add-acao">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>+ Nova Ação do Dia</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-acao')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row"><label>Título da Ação</label><input type="text" id="ac-titulo" placeholder="Descreva a ação"></div>
+      <div class="form-row"><label>Município Alvo</label><input type="text" id="ac-cidade" placeholder="Município"></div>
+      <div class="form-row"><label>Prioridade</label>
+        <select id="ac-prioridade">
+          <option value="urgente">🔴 Urgente</option>
+          <option value="alto">🟡 Alto</option>
+          <option value="medio">🔵 Médio</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Responsável</label><input type="text" id="ac-resp" placeholder="Equipe ou pessoa responsável"></div>
+      <div class="form-row"><label>Detalhes</label><textarea id="ac-detalhes" placeholder="Descreva os detalhes da ação..."></textarea></div>
+      <div class="flex-row" style="justify-content:flex-end">
+        <button class="btn-sm btn-amber" onclick="addAcao()">✓ Adicionar Ação</button>
+        <button class="btn-sm" style="border:1px solid var(--border);color:var(--text2)" onclick="closeModal('modal-add-acao')">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Update Votos -->
+<div class="modal-overlay" id="modal-update-votos">
+  <div class="modal" style="width:400px">
+    <div class="modal-head">
+      <h3>✎ Atualizar Votos Controlados</h3>
+      <button class="modal-close" onclick="closeModal('modal-update-votos')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row"><label>Votos Controlados Atuais</label><input type="number" id="up-votos" placeholder="Ex: 4000"></div>
+      <div class="form-row"><label>Meta Total de Votos</label><input type="number" id="up-meta" placeholder="Ex: 45000"></div>
+      <div class="form-row"><label>Projeção Atual</label><input type="number" id="up-projecao" placeholder="Ex: 28000"></div>
+      <div class="flex-row" style="justify-content:flex-end">
+        <button class="btn-sm btn-cyan" onclick="updateVotos()">✓ Atualizar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Dossie -->
+<div class="modal-overlay" id="modal-dossie">
+  <div class="modal" style="width:700px">
+    <div class="modal-head">
+      <h3>⚡ Dossiê — ELO Neural Engine</h3>
+      <button class="modal-close" onclick="closeModal('modal-dossie')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="modal-dossie-content" class="dossie-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   LOCAL DATABASE
+═══════════════════════════════════════════════════════════ */
+const DB = {
+  // USERS
+  users: [
+    { id:1, username:'admin', password:'admin123', name:'Carlos Coordenador', role:'COORDENADOR GERAL' },
+    { id:2, username:'demo', password:'demo', name:'Maria Analista', role:'ANALISTA POLÍTICA' }
+  ],
+
+  // SENTINELA
+  alertas: [
+    { id:1, candidato:'João Silva — PSB', tipo:'Uso da Máquina Pública', descricao:'Servidores da Prefeitura utilizando redes sociais institucionais para promover candidatura durante expediente.', gravidade:'red', fonte:'Monitoramento Automatizado', data:'12/03/2026', status:'aberto' },
+    { id:2, candidato:'Ana Torres — PP', tipo:'Propaganda Antecipada', descricao:'Material de campanha distribuído 45 dias antes do período permitido em 3 bairros da zona sul.', gravidade:'amber', fonte:'Denúncia TRE', data:'10/03/2026', status:'aberto' },
+    { id:3, candidato:'Roberto Melo — MDB', tipo:'Financiamento Irregular', descricao:'Doação acima do limite legal identificada na prestação de contas parcial.', gravidade:'red', fonte:'Cruzamento SICONV', data:'08/03/2026', status:'em análise' },
+    { id:4, candidato:'Claudia Rocha — PT', tipo:'Abuso de Poder Econômico', descricao:'Distribuição de cestas básicas em evento público com identificação da candidatura.', gravidade:'amber', fonte:'Fiscalização de Campo', data:'05/03/2026', status:'aberto' },
+    { id:5, candidato:'Pedro Lima — PL', tipo:'Uso da Máquina Pública', descricao:'Veículo oficial identificado em comício da candidatura em Ariquemes.', gravidade:'cyan', fonte:'Mídia Social', data:'03/03/2026', status:'arquivado' }
+  ],
+
+  flags: [
+    { id:1, candidato:'João Silva — PSB', tipo:'Uso Indevido de Servidor', artigo:'Art. 73, §1º', data:'12/03/2026', gravidade:'red', status:'Ativo' },
+    { id:2, candidato:'Roberto Melo — MDB', tipo:'Financiamento Ilegal', artigo:'Art. 81', data:'08/03/2026', gravidade:'red', status:'Em Apuração' },
+    { id:3, candidato:'Ana Torres — PP', tipo:'Propaganda Antecipada', artigo:'Art. 36', data:'10/03/2026', gravidade:'amber', status:'Ativo' },
+    { id:4, candidato:'Claudia Rocha — PT', tipo:'Captação de Votos', artigo:'Art. 41-A', data:'05/03/2026', gravidade:'amber', status:'Ativo' },
+  ],
+
+  candidatos: [
+    { id:1, nome:'João Silva', partido:'PSB', servidores:247, orgaos:12, score:94 },
+    { id:2, nome:'Roberto Melo', partido:'MDB', servidores:198, orgaos:9, score:87 },
+    { id:3, nome:'Ana Torres', partido:'PP', servidores:156, orgaos:7, score:71 },
+    { id:4, nome:'Pedro Lima', partido:'PL', servidores:134, orgaos:6, score:62 },
+    { id:5, nome:'Claudia Rocha', partido:'PT', servidores:89, orgaos:4, score:44 },
+    { id:6, nome:'Carlos Brandão', partido:'PSDB', servidores:67, orgaos:3, score:31 },
+    { id:7, nome:'Maria Neves', partido:'SOLIDARIEDADE', servidores:45, orgaos:2, score:21 },
+  ],
+
+  // RADAR
+  meusCandidatos: [
+    { id:1, nome:'Carlos Brandão', partido:'PSDB', positivo:42, negativo:18, neutro:40 },
+    { id:2, nome:'Pedro Lima', partido:'PL', positivo:38, negativo:22, neutro:40 }
+  ],
+  adversarios: [
+    { id:1, nome:'João Silva', partido:'PSB', positivo:35, negativo:30, neutro:35 },
+    { id:2, nome:'Roberto Melo', partido:'MDB', positivo:29, negativo:38, neutro:33 }
+  ],
+  municipios: [
+    { nome:'Porto Velho', x:180, y:140, eleitores:320000, status:'minha' },
+    { nome:'Ji-Paraná', x:300, y:200, eleitores:148000, status:'disputa' },
+    { nome:'Ariquemes', x:240, y:100, eleitores:112000, status:'minha' },
+    { nome:'Vilhena', x:400, y:350, eleitores:95000, status:'adversario' },
+    { nome:'Cacoal', x:340, y:260, eleitores:88000, status:'disputa' },
+    { nome:'Rolim de Moura', x:380, y:230, eleitores:72000, status:'adversario' },
+    { nome:'Guajará-Mirim', x:90, y:200, eleitores:47000, status:'minha' },
+    { nome:'Jaru', x:260, y:160, eleitores:55000, status:'neutro' },
+    { nome:'Ouro Preto do Oeste', x:310, y:230, eleitores:45000, status:'neutro' },
+    { nome:'Espigão do Oeste', x:350, y:200, eleitores:32000, status:'neutro' }
+  ],
+  narrativasMinha: ['Saúde para todos', 'Geração de Empregos', 'Segurança Pública', 'Educação de Qualidade', 'Anti-corrupção'],
+  narrativasAdv: ['Experiência Política', 'Continuidade', 'Obras Entregues', 'Parcerias Federais'],
+
+  // COMANDO
+  campanha: { meta:45000, controlados:4000, projecao:28000, partido:'PSDB', estado:'RO' },
+  equipes: [
+    { id:1, nome:'Alpha', cidade:'Porto Velho', coord:'Marcos Oliveira', tam:18, status:'ativa', mobilizacao:72, eficiencia:78, eleitores:8200, meta:12000 },
+    { id:2, nome:'Bravo', cidade:'Ji-Paraná', coord:'Sandra Costa', tam:12, status:'lenta', mobilizacao:55, eficiencia:61, eleitores:4100, meta:7500 },
+    { id:3, nome:'Charlie', cidade:'Ariquemes', coord:'Felipe Gomes', tam:15, status:'ativa', mobilizacao:88, eficiencia:85, eleitores:6700, meta:8000 },
+    { id:4, nome:'Delta', cidade:'Vilhena', coord:'—', tam:0, status:'parada', mobilizacao:0, eficiencia:0, eleitores:0, meta:9000 },
+    { id:5, nome:'Echo', cidade:'Cacoal', coord:'Renata Lima', tam:8, status:'ativa', mobilizacao:65, eficiencia:70, eleitores:3200, meta:5000 },
+    { id:6, nome:'Foxtrot', cidade:'Rolim de Moura', coord:'—', tam:0, status:'parada', mobilizacao:0, eficiencia:0, eleitores:0, meta:6000 }
+  ],
+  intel: [
+    { hora:'13:40', nivel:'red', texto:'<strong>Vilhena</strong> — 30 dias sem atividade. Adversário consolidando posição. 14.800 eleitores sem contato.' },
+    { hora:'12:15', nivel:'amber', texto:'<strong>Ji-Paraná</strong> — Comício adversário detectado. ~2.000 presentes. Equipe Bravo perdendo ritmo (-8%).' },
+    { hora:'11:30', nivel:'cyan', texto:'<strong>Porto Velho</strong> — Estoque de santinhos a 20%. Duração estimada: 5 dias.' },
+    { hora:'10:00', nivel:'green', texto:'<strong>Ariquemes</strong> — Equipe Charlie atingiu 85% de eficiência. Volume alto de neutros na região.' },
+    { hora:'09:20', nivel:'red', texto:'<strong>Rolim de Moura</strong> — Sem equipe designada. 7.200 eleitores totalmente descobertos.' },
+    { hora:'08:45', nivel:'cyan', texto:'<strong>Equipe Alpha</strong> deslocou-se para bairro Nacional em Porto Velho. Cobertura expandida +2km.' }
+  ],
+  acoes: [
+    { id:1, titulo:'Resolver colapso em Vilhena', cidade:'Vilhena', prioridade:'urgente', resp:'Coordenador Reserva', detalhes:'Enviar coordenador reserva + liderança Regina Alves em até 48h. Cada dia de inação custa ~200 eleitores.', done:false },
+    { id:2, titulo:'Contra-ofensiva Ji-Paraná', cidade:'Ji-Paraná', prioridade:'urgente', resp:'Equipe Bravo', detalhes:'Evento com liderança local + blitz no bairro Nova Brasília (7.000 eleitores abandonados). Prazo: 72h.', done:false },
+    { id:3, titulo:'Reposição de material Porto Velho', cidade:'Porto Velho', prioridade:'alto', resp:'Equipe Alpha', detalhes:'Santinhos a 20% do estoque ideal. Repor urgente. Priorizar Novo Horizonte (8.000 eleitores).', done:false },
+    { id:4, titulo:'Expansão Ariquemes — dobrar investimento', cidade:'Ariquemes', prioridade:'alto', resp:'Equipe Charlie', detalhes:'Equipe Charlie com 85% eficiência. Replicar método e agendar visita do candidato em 7 dias.', done:false },
+    { id:5, titulo:'Designar equipe Rolim de Moura', cidade:'Rolim de Moura', prioridade:'urgente', resp:'Coordenação Central', detalhes:'7.200 eleitores totalmente descobertos. Recrutar e implantar equipe nos próximos 5 dias.', done:false }
+  ],
+
+  // SESSION
+  session: null
+};
+
+// Persist to localStorage
+function saveDB() {
+  localStorage.setItem('eloai_db', JSON.stringify({
+    alertas: DB.alertas,
+    flags: DB.flags,
+    candidatos: DB.candidatos,
+    equipes: DB.equipes,
+    acoes: DB.acoes,
+    campanha: DB.campanha,
+    narrativasMinha: DB.narrativasMinha,
+    narrativasAdv: DB.narrativasAdv
+  }));
+}
+function loadDB() {
+  const saved = localStorage.getItem('eloai_db');
+  if (saved) {
+    const d = JSON.parse(saved);
+    Object.keys(d).forEach(k => { if(DB[k]) DB[k] = d[k]; });
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   APP STATE
+═══════════════════════════════════════════════════════════ */
+let currentScreen = 'login';
+let charts = {};
+let radarPeriod = '7d';
+
+/* ═══════════════════════════════════════════════════════════
+   ROUTING
+═══════════════════════════════════════════════════════════ */
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  currentScreen = name;
+  if (name === 'portal') initPortal();
+  if (name === 'sentinela') initSentinela();
+  if (name === 'radar') initRadar();
+  if (name === 'comando') initComando();
+}
+
+function switchTab(module, tab) {
+  const tabs = document.querySelectorAll(`#screen-${module} .tab`);
+  const panels = document.querySelectorAll(`#screen-${module} .tab-panel`);
+  tabs.forEach(t => t.classList.remove('active'));
+  panels.forEach(p => p.classList.remove('active'));
+  // find tab by data or order
+  const panel = document.getElementById(`${module}-${tab}`);
+  if (panel) {
+    panel.classList.add('active');
+    // find matching tab
+    tabs.forEach(t => { if(t.textContent.toLowerCase().includes(tab) || t.onclick?.toString().includes(tab)) t.classList.add('active'); });
+  }
+  // re-render charts if needed
+  if (module === 'radar' && tab === 'evolucao') renderRadarCharts();
+  if (module === 'comando' && tab === 'stats') renderCmdCharts();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════════════════ */
+function doLogin() {
+  const u = document.getElementById('inp-user').value.trim();
+  const p = document.getElementById('inp-pass').value;
+  const user = DB.users.find(x => x.username === u && x.password === p);
+  if (!user) {
+    document.getElementById('login-error').style.display = 'block';
+    return;
+  }
+  DB.session = user;
+  document.getElementById('login-error').style.display = 'none';
+  showScreen('portal');
+}
+
+function doLogout() {
+  DB.session = null;
+  showScreen('login');
+}
+
+document.getElementById('inp-pass').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+document.getElementById('inp-user').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+
+/* ═══════════════════════════════════════════════════════════
+   PORTAL
+═══════════════════════════════════════════════════════════ */
+function initPortal() {
+  if (DB.session) {
+    document.getElementById('portal-user-name').textContent = DB.session.name + ' — ' + DB.session.role;
+  }
+  // Ticker
+  const items = [
+    { label:'ALERTAS', val: DB.alertas.filter(a=>a.status==='aberto').length + ' ATIVOS' },
+    { label:'CANDIDATOS MON.', val: DB.candidatos.length },
+    { label:'EQUIPES ATIVAS', val: DB.equipes.filter(e=>e.status==='ativa').length + '/' + DB.equipes.length },
+    { label:'META CAMPANHA', val: DB.campanha.meta.toLocaleString('pt-BR') + ' VOTOS' },
+    { label:'CONTROLADOS', val: DB.campanha.controlados.toLocaleString('pt-BR') },
+    { label:'MÓDULOS ATIVOS', val: '3/3' },
+    { label:'ÚLTIMA SYNC', val: 'AGORA' },
+    { label:'FLAGS JURÍDICOS', val: DB.flags.filter(f=>f.status==='Ativo').length }
+  ];
+  const doubled = [...items, ...items];
+  document.getElementById('ticker-inner').innerHTML = doubled.map(i =>
+    `<div class="ticker-item"><span class="t-label">${i.label}</span><span class="t-sep">•</span><span class="t-val">${i.val}</span></div>`
+  ).join('');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SENTINELA
+═══════════════════════════════════════════════════════════ */
+function initSentinela() {
+  renderKpisSentinela();
+  renderAlertas();
+  renderRanking();
+  renderFlags();
+  renderDossieCandidatos();
+  renderChartAlertas();
+  renderChartTimeline();
+  renderChartOrgaos();
+}
+
+function renderKpisSentinela() {
+  document.getElementById('kpi-alertas-criticos').textContent = DB.alertas.filter(a=>a.gravidade==='red' && a.status!=='arquivado').length;
+  document.getElementById('kpi-flags').textContent = DB.flags.length;
+  document.getElementById('kpi-candidatos-mon').textContent = DB.candidatos.length;
+  document.getElementById('kpi-servidores').textContent = DB.candidatos.reduce((s,c) => s+c.servidores, 0).toLocaleString('pt-BR');
+}
+
+function renderAlertas() {
+  const icons = { red:'🔴', amber:'🟡', cyan:'🔵', green:'🟢' };
+  document.getElementById('alertas-list').innerHTML = DB.alertas.map(a => `
+    <div class="alert-item ${a.gravidade}">
+      <div class="alert-icon">${icons[a.gravidade]}</div>
+      <div class="alert-body" style="flex:1">
+        <h4>${a.tipo}</h4>
+        <p>${a.descricao}</p>
+        <div class="alert-meta">${a.candidato} · ${a.fonte} · ${a.data}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+        <span class="badge ${a.gravidade}">${a.gravidade==='red'?'CRÍTICO':a.gravidade==='amber'?'MODERADO':'INFO'}</span>
+        <span class="badge gray">${a.status.toUpperCase()}</span>
+        <button class="btn-sm btn-red" style="font-size:10px;padding:3px 8px" onclick="removerAlerta(${a.id})">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderRanking() {
+  const max = DB.candidatos[0].servidores;
+  document.getElementById('ranking-list').innerHTML = DB.candidatos.map((c,i) => `
+    <div class="rank-item">
+      <div class="rank-num ${i<3?'top3':''}">${i+1}º</div>
+      <div class="rank-info">
+        <div class="rank-name">${c.nome}</div>
+        <div class="rank-sub">${c.partido} · ${c.orgaos} órgãos · Score: ${c.score}</div>
+      </div>
+      <div class="rank-bar-wrap">
+        <div class="rank-bar"><div class="rank-bar-fill" style="width:${(c.servidores/max*100).toFixed(0)}%;background:${i<3?'var(--amber)':i<5?'var(--red)':'var(--cyan)'}"></div></div>
+        <div class="rank-val">${c.servidores} servidores</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderFlags() {
+  const gravLabels = { red:'Alta', amber:'Média', cyan:'Baixa' };
+  document.getElementById('flags-tbody').innerHTML = DB.flags.map(f => `
+    <tr>
+      <td>${f.candidato}</td>
+      <td>${f.tipo}</td>
+      <td style="color:var(--cyan);font-family:var(--font-data)">${f.artigo}</td>
+      <td>${f.data}</td>
+      <td><span class="badge ${f.gravidade}">${gravLabels[f.gravidade]}</span></td>
+      <td><span class="badge ${f.status==='Ativo'?'red':f.status==='Em Apuração'?'amber':'gray'}">${f.status}</span></td>
+      <td>
+        <button class="btn-sm btn-cyan" style="font-size:10px;padding:3px 8px" onclick="gerarDossieFlag('${f.candidato}')">📋 Dossiê</button>
+        <button class="btn-sm btn-red" style="font-size:10px;padding:3px 8px" onclick="removerFlag(${f.id})">✕</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderDossieCandidatos() {
+  const sel = document.getElementById('dossie-candidato');
+  sel.innerHTML = DB.candidatos.map(c => `<option value="${c.nome}">${c.nome} — ${c.partido}</option>`).join('');
+}
+
+function renderChartAlertas() {
+  const ctx = document.getElementById('chart-alertas');
+  if (!ctx) return;
+  if (charts.alertas) charts.alertas.destroy();
+  const tipos = {};
+  DB.alertas.forEach(a => { tipos[a.tipo] = (tipos[a.tipo]||0)+1; });
+  charts.alertas = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(tipos),
+      datasets: [{ data: Object.values(tipos), backgroundColor: ['#ff3b57','#ffb800','#00d4ff','#00ff88','#a855f7'], borderWidth:0 }]
+    },
+    options: { responsive:true, plugins:{ legend:{ labels:{ color:'#8aaabf', font:{ family:'IBM Plex Mono', size:11 } } } } }
+  });
+}
+
+function renderChartTimeline() {
+  const ctx = document.getElementById('chart-timeline');
+  if (!ctx) return;
+  if (charts.timeline) charts.timeline.destroy();
+  charts.timeline = new Chart(ctx, {
+    type:'line',
+    data: {
+      labels: ['01/03','03/03','05/03','07/03','09/03','11/03','13/03'],
+      datasets: [
+        { label:'Críticos', data:[2,3,1,4,2,3,2], borderColor:'#ff3b57', backgroundColor:'rgba(255,59,87,0.08)', tension:0.4, fill:true },
+        { label:'Moderados', data:[1,2,3,2,3,1,2], borderColor:'#ffb800', backgroundColor:'rgba(255,184,0,0.08)', tension:0.4, fill:true }
+      ]
+    },
+    options: { responsive:true, scales:{ x:{ ticks:{color:'#4a6a80', font:{family:'IBM Plex Mono',size:10}}, grid:{color:'rgba(26,48,80,0.5)'} }, y:{ ticks:{color:'#4a6a80'}, grid:{color:'rgba(26,48,80,0.5)'} } }, plugins:{ legend:{ labels:{ color:'#8aaabf', font:{family:'IBM Plex Mono',size:11} } } } }
+  });
+}
+
+function renderChartOrgaos() {
+  const ctx = document.getElementById('chart-orgaos');
+  if (!ctx) return;
+  if (charts.orgaos) charts.orgaos.destroy();
+  charts.orgaos = new Chart(ctx, {
+    type:'bar',
+    data: {
+      labels:['Prefeitura','SEMED','SEMUSA','TJ','TCE','DETRAN','SEPOG','SEOSP'],
+      datasets:[{ label:'Servidores', data:[142,98,87,65,54,43,38,29], backgroundColor:'rgba(0,212,255,0.4)', borderColor:'#00d4ff', borderWidth:1 }]
+    },
+    options: { indexAxis:'y', responsive:true, scales:{ x:{ticks:{color:'#4a6a80',font:{family:'IBM Plex Mono',size:10}}, grid:{color:'rgba(26,48,80,0.5)'}}, y:{ticks:{color:'#8aaabf',font:{family:'IBM Plex Mono',size:11}}, grid:{color:'rgba(26,48,80,0.5)'}} }, plugins:{ legend:{display:false} } }
+  });
+}
+
+function gerarDossie() {
+  const cand = document.getElementById('dossie-candidato').value;
+  const periodo = document.getElementById('dossie-periodo').value;
+  const foco = document.getElementById('dossie-foco').value;
+  const candidatoData = DB.candidatos.find(c => c.nome === cand) || {};
+  const alertasDoCandidata = DB.alertas.filter(a => a.candidato.includes(cand));
+  const flagsDoCandidata = DB.flags.filter(f => f.candidato.includes(cand));
+  
+  const output = document.getElementById('dossie-output');
+  output.style.color = 'var(--text2)';
+  output.textContent = 'Gerando análise...';
+  
+  setTimeout(() => {
+    const dossie = `⚡ DOSSIÊ AUTOMATIZADO — ELO NEURAL ENGINE
+═══════════════════════════════════════════
+Candidato: ${cand}
+Partido: ${candidatoData.partido || 'N/D'}
+Período de Análise: Últimos ${periodo} dias
+Foco: ${foco.toUpperCase()}
+Gerado em: ${new Date().toLocaleString('pt-BR')}
+═══════════════════════════════════════════
+
+📊 RESUMO EXECUTIVO
+────────────────────
+• Score de Risco: ${candidatoData.score || 'N/D'}/100
+• Servidores identificados: ${candidatoData.servidores || 0}
+• Órgãos envolvidos: ${candidatoData.orgaos || 0}
+• Alertas ativos: ${alertasDoCandidata.length}
+• Flags jurídicos: ${flagsDoCandidata.length}
+
+⚠️ OCORRÊNCIAS REGISTRADAS
+────────────────────
+${alertasDoCandidata.length > 0 ? alertasDoCandidata.map(a => `[${a.gravidade.toUpperCase()}] ${a.tipo}\n  → ${a.descricao}\n  → Fonte: ${a.fonte} (${a.data})`).join('\n\n') : 'Nenhuma ocorrência registrada no período.'}
+
+🏛️ FLAGS JURÍDICOS
+────────────────────
+${flagsDoCandidata.length > 0 ? flagsDoCandidata.map(f => `• ${f.tipo} — ${f.artigo}\n  Status: ${f.status}`).join('\n') : 'Nenhum flag jurídico registrado.'}
+
+🧠 ANÁLISE DE RISCO — ELO NEURAL ENGINE
+────────────────────
+${candidatoData.score >= 70 ? '⚠️ RISCO ALTO: Este candidato apresenta padrão de irregularidades consistente com uso sistemático de recursos públicos. Recomenda-se representação formal junto ao Ministério Público Eleitoral e monitoramento intensificado.' : candidatoData.score >= 40 ? '⚡ RISCO MÉDIO: Irregularidades identificadas merecem atenção. Monitorar evolução nas próximas semanas e documentar evidências adicionais.' : '✅ RISCO BAIXO: Nível de atividade irregular dentro de parâmetros aceitáveis. Manter monitoramento padrão.'}
+
+📋 RECOMENDAÇÕES
+────────────────────
+1. ${alertasDoCandidata.filter(a=>a.gravidade==='red').length > 0 ? 'URGENTE: Formalizar representação no TRE sobre uso da máquina pública.' : 'Continuar monitoramento preventivo.'}
+2. Documentar e arquivar todas as evidências para uso eleitoral.
+3. ${candidatoData.score >= 60 ? 'Solicitar auditoria de prestação de contas ao TRE.' : 'Acompanhar prestação de contas nos próximos relatórios.'}
+4. Atualizar banco de dados a cada 48h com novos dados de monitoramento.
+
+─────────────────────────────────────────
+ELO.AI © 2026 — Documento Confidencial
+Uso restrito à equipe de campanha autorizada`;
+    output.textContent = dossie;
+  }, 800);
+}
+
+function gerarDossieFlag(cand) {
+  const candidatoData = DB.candidatos.find(c => cand.includes(c.nome));
+  const nome = candidatoData ? candidatoData.nome : cand;
+  document.getElementById('dossie-candidato').value = nome;
+  switchTab('sentinela', 'escritorio');
+  gerarDossie();
+}
+
+function addAlerta() {
+  const al = {
+    id: Date.now(),
+    candidato: document.getElementById('al-candidato').value,
+    tipo: document.getElementById('al-tipo').value,
+    descricao: document.getElementById('al-descricao').value,
+    gravidade: document.getElementById('al-gravidade').value,
+    fonte: document.getElementById('al-fonte').value,
+    data: new Date().toLocaleDateString('pt-BR'),
+    status: 'aberto'
+  };
+  if (!al.candidato) return;
+  DB.alertas.unshift(al);
+  saveDB();
+  closeModal('modal-add-alert');
+  renderKpisSentinela();
+  renderAlertas();
+  renderChartAlertas();
+}
+
+function removerAlerta(id) {
+  DB.alertas = DB.alertas.filter(a => a.id !== id);
+  saveDB();
+  renderKpisSentinela();
+  renderAlertas();
+  renderChartAlertas();
+}
+
+function addFlag() {
+  const fl = {
+    id: Date.now(),
+    candidato: document.getElementById('fl-candidato').value,
+    tipo: document.getElementById('fl-tipo').value,
+    artigo: document.getElementById('fl-artigo').value,
+    gravidade: document.getElementById('fl-gravidade').value,
+    data: new Date().toLocaleDateString('pt-BR'),
+    status: 'Ativo'
+  };
+  if (!fl.candidato) return;
+  DB.flags.unshift(fl);
+  saveDB();
+  closeModal('modal-add-flag');
+  renderKpisSentinela();
+  renderFlags();
+}
+
+function removerFlag(id) {
+  DB.flags = DB.flags.filter(f => f.id !== id);
+  saveDB();
+  renderKpisSentinela();
+  renderFlags();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   RADAR
+═══════════════════════════════════════════════════════════ */
+function initRadar() {
+  const myS = document.getElementById('radar-my');
+  const advS = document.getElementById('radar-adv');
+  myS.innerHTML = DB.meusCandidatos.map(c => `<option value="${c.id}">${c.nome} — ${c.partido}</option>`).join('');
+  advS.innerHTML = DB.adversarios.map(c => `<option value="${c.id}">${c.nome} — ${c.partido}</option>`).join('');
+  renderRadar();
+  renderTerritorioMap();
+  renderNarrativas();
+}
+
+function setRadarPeriod(el, p) {
+  document.querySelectorAll('#screen-radar .tabs .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  radarPeriod = p;
+  renderRadar();
+}
+
+function renderRadar() {
+  const myId = parseInt(document.getElementById('radar-my').value);
+  const advId = parseInt(document.getElementById('radar-adv').value);
+  const my = DB.meusCandidatos.find(c => c.id === myId) || DB.meusCandidatos[0];
+  const adv = DB.adversarios.find(c => c.id === advId) || DB.adversarios[0];
+  
+  const multiplier = { hoje:0.15, '7d':0.5, '14d':0.75, '30d':1 }[radarPeriod] || 1;
+  const myTotal = Math.round((my.positivo + my.negativo + my.neutro) * multiplier * 100);
+  const advTotal = Math.round((adv.positivo + adv.negativo + adv.neutro) * multiplier * 95);
+  
+  document.getElementById('battle-wrap').innerHTML = `
+    <div class="candidate-panel my-side">
+      <div class="candidate-name">${my.nome}</div>
+      <div class="candidate-party">${my.partido}</div>
+      <div style="margin-bottom:16px">
+        <div class="progress-wrap"><div class="progress-header"><span class="progress-label">👍 Positivo</span><span class="progress-val">${my.positivo}%</span></div><div class="progress-bar"><div class="progress-fill green" style="width:${my.positivo}%"></div></div></div>
+        <div class="progress-wrap"><div class="progress-header"><span class="progress-label">👎 Negativo</span><span class="progress-val">${my.negativo}%</span></div><div class="progress-bar"><div class="progress-fill red" style="width:${my.negativo}%"></div></div></div>
+        <div class="progress-wrap"><div class="progress-header"><span class="progress-label">➖ Neutro</span><span class="progress-val">${my.neutro}%</span></div><div class="progress-bar"><div class="progress-fill cyan" style="width:${my.neutro}%"></div></div></div>
+      </div>
+      <div class="card-title">Menções no Período</div>
+      <div style="font-family:var(--font-brand);font-size:28px;color:var(--cyan)">${myTotal.toLocaleString('pt-BR')}</div>
+      <div style="font-family:var(--font-data);font-size:11px;color:var(--text2);margin-top:4px">Total de interações monitoradas</div>
+      <div class="ai-box" style="margin-top:16px">
+        <div class="ai-box-header">⚡ <span>Oportunidades</span></div>
+        <p style="font-size:12px">• Crescimento forte na periferia de Porto Velho<br>• Alta receptividade à pauta de saúde (+12%)<br>• Eleitores indecisos em Ariquemes são oportunidade</p>
+      </div>
+    </div>
+    <div class="vs-badge">VS</div>
+    <div class="candidate-panel enemy-side">
+      <div class="candidate-name">${adv.nome}</div>
+      <div class="candidate-party">${adv.partido}</div>
+      <div style="margin-bottom:16px">
+        <div class="progress-wrap"><div class="progress-header"><span class="progress-label">👍 Positivo</span><span class="progress-val">${adv.positivo}%</span></div><div class="progress-bar"><div class="progress-fill green" style="width:${adv.positivo}%"></div></div></div>
+        <div class="progress-wrap"><div class="progress-header"><span class="progress-label">👎 Negativo</span><span class="progress-val">${adv.negativo}%</span></div><div class="progress-bar"><div class="progress-fill red" style="width:${adv.negativo}%"></div></div></div>
+        <div class="progress-wrap"><div class="progress-header"><span class="progress-label">➖ Neutro</span><span class="progress-val">${adv.neutro}%</span></div><div class="progress-bar"><div class="progress-fill cyan" style="width:${adv.neutro}%"></div></div></div>
+      </div>
+      <div class="card-title">Menções no Período</div>
+      <div style="font-family:var(--font-brand);font-size:28px;color:var(--red)">${advTotal.toLocaleString('pt-BR')}</div>
+      <div style="font-family:var(--font-data);font-size:11px;color:var(--text2);margin-top:4px">Total de interações monitoradas</div>
+      <div class="ai-box" style="margin-top:16px;background:rgba(255,59,87,0.05);border-color:rgba(255,59,87,0.2)">
+        <div class="ai-box-header">🎯 <span style="color:var(--red)">Fragilidades do Adversário</span></div>
+        <p style="font-size:12px">• Escândalos de corrupção em alta nas buscas<br>• Aprovação em queda na região norte<br>• Baixo engajamento jovem nas redes sociais</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderRadarCharts() {
+  const ctxSent = document.getElementById('chart-sentimento');
+  if (ctxSent) {
+    if (charts.sentimento) charts.sentimento.destroy();
+    charts.sentimento = new Chart(ctxSent, {
+      type:'line',
+      data:{
+        labels:['Sem 1','Sem 2','Sem 3','Sem 4','Sem 5','Sem 6','Sem 7','Sem 8'],
+        datasets:[
+          { label:'Positivo', data:[38,42,40,45,43,48,50,52], borderColor:'#00ff88', backgroundColor:'rgba(0,255,136,0.08)', tension:0.4, fill:true },
+          { label:'Negativo', data:[25,22,24,20,22,19,18,16], borderColor:'#ff3b57', backgroundColor:'rgba(255,59,87,0.08)', tension:0.4, fill:true },
+          { label:'Neutro', data:[37,36,36,35,35,33,32,32], borderColor:'#00d4ff', backgroundColor:'rgba(0,212,255,0.08)', tension:0.4, fill:true }
+        ]
+      },
+      options:{responsive:true, scales:{ x:{ticks:{color:'#4a6a80',font:{family:'IBM Plex Mono',size:10}}, grid:{color:'rgba(26,48,80,0.5)'}}, y:{ticks:{color:'#4a6a80'}, grid:{color:'rgba(26,48,80,0.5)'}} }, plugins:{legend:{labels:{color:'#8aaabf',font:{family:'IBM Plex Mono',size:11}}}}}
+    });
+  }
+  const ctxMen = document.getElementById('chart-mencoes');
+  if (ctxMen) {
+    if (charts.mencoes) charts.mencoes.destroy();
+    charts.mencoes = new Chart(ctxMen, {
+      type:'bar',
+      data:{
+        labels:['Twitter/X','Facebook','Instagram','WhatsApp','YouTube','TikTok'],
+        datasets:[
+          { label:'Eu', data:[4200,3100,2800,1900,800,600], backgroundColor:'rgba(0,212,255,0.5)', borderColor:'#00d4ff', borderWidth:1 },
+          { label:'Adversário', data:[3100,2900,2200,2100,1100,900], backgroundColor:'rgba(255,59,87,0.3)', borderColor:'#ff3b57', borderWidth:1 }
+        ]
+      },
+      options:{responsive:true, scales:{ x:{ticks:{color:'#4a6a80',font:{family:'IBM Plex Mono',size:10}}, grid:{color:'rgba(26,48,80,0.5)'}}, y:{ticks:{color:'#4a6a80'}, grid:{color:'rgba(26,48,80,0.5)'}} }, plugins:{legend:{labels:{color:'#8aaabf',font:{family:'IBM Plex Mono',size:11}}}}}
+    });
+  }
+  const ctxAp = document.getElementById('chart-aprovacao');
+  if (ctxAp) {
+    if (charts.aprovacao) charts.aprovacao.destroy();
+    charts.aprovacao = new Chart(ctxAp, {
+      type:'line',
+      data:{
+        labels:Array.from({length:30}, (_,i)=>`${i+1}/03`),
+        datasets:[
+          { label:'Minha Aprovação', data:Array.from({length:30}, (_,i)=>38+Math.sin(i/3)*4+i*0.3), borderColor:'#00d4ff', backgroundColor:'rgba(0,212,255,0.05)', tension:0.4, fill:true },
+          { label:'Adversário', data:Array.from({length:30}, (_,i)=>35-Math.sin(i/4)*3+i*0.1), borderColor:'#ff3b57', backgroundColor:'rgba(255,59,87,0.05)', tension:0.4, fill:true }
+        ]
+      },
+      options:{responsive:true, scales:{ x:{ticks:{color:'#4a6a80',font:{family:'IBM Plex Mono',size:9},maxTicksLimit:10}, grid:{color:'rgba(26,48,80,0.5)'}}, y:{ticks:{color:'#4a6a80',callback:v=>v+'%'}, grid:{color:'rgba(26,48,80,0.5)'}} }, plugins:{legend:{labels:{color:'#8aaabf',font:{family:'IBM Plex Mono',size:11}}}}}
+    });
+  }
+}
+
+function renderTerritorioMap() {
+  const svg = document.getElementById('territory-svg');
+  if (!svg) return;
+  
+  const colors = { minha:'#00d4ff', adversario:'#ff3b57', disputa:'#ffb800', neutro:'#4a6a80' };
+  const labels = { minha:'Favorável', adversario:'Adversário', disputa:'Em Disputa', neutro:'Neutro' };
+  
+  svg.innerHTML = `
+    <rect width="500" height="420" fill="#060f1e"/>
+    <rect x="0" y="0" width="500" height="420" fill="url(#grid)" opacity="0.3"/>
+    ${DB.municipios.map(m => {
+      const r = Math.max(20, Math.min(45, m.eleitores / 8000));
+      const col = colors[m.status];
+      return `
+        <circle class="territory-circle" cx="${m.x}" cy="${m.y}" r="${r}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="2" onclick="showMunicipioInfo('${m.nome}')"/>
+        <text x="${m.x}" y="${m.y+4}" text-anchor="middle" fill="${col}" font-family="IBM Plex Mono" font-size="10" font-weight="600">${m.nome.split(' ')[0]}</text>
+        <text x="${m.x}" y="${m.y+16}" text-anchor="middle" fill="${col}" fill-opacity="0.7" font-family="IBM Plex Mono" font-size="9">${(m.eleitores/1000).toFixed(0)}k</text>
+      `;
+    }).join('')}
+  `;
+  
+  // Territory table
+  document.getElementById('territorio-table').innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Município</th><th>Eleitores</th><th>Status</th></tr></thead>
+      <tbody>
+        ${DB.municipios.map(m => `
+          <tr>
+            <td>${m.nome}</td>
+            <td>${m.eleitores.toLocaleString('pt-BR')}</td>
+            <td><span class="badge ${m.status==='minha'?'cyan':m.status==='adversario'?'red':m.status==='disputa'?'amber':'gray'}">${labels[m.status]}</span></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderNarrativas() {
+  document.getElementById('narrativas-minha').innerHTML = DB.narrativasMinha.map(n =>
+    `<div class="narrative-tag my">${n}</div>`
+  ).join('');
+  document.getElementById('narrativas-adv').innerHTML = DB.narrativasAdv.map(n =>
+    `<div class="narrative-tag enemy">${n}</div>`
+  ).join('');
+  document.getElementById('narrativa-analise').innerHTML = `
+    Nossa campanha domina <strong>${DB.narrativasMinha.length} narrativas positivas</strong> no debate público, com destaque para 
+    <strong>"${DB.narrativasMinha[0]}"</strong> que lidera em engajamento. O adversário concentra sua comunicação em 
+    <strong>"${DB.narrativasAdv[0]}"</strong> e <strong>"${DB.narrativasAdv[1]}"</strong>. 
+    Recomendação: <strong>contra-narrativa direta</strong> desconstruindo a imagem de "experiência política" com dados concretos de ineficiência na gestão anterior.
+  `;
+}
+
+function addNarrativa(side) {
+  const inp = document.getElementById('inp-narrativa');
+  const val = inp.value.trim();
+  if (!val) return;
+  if (side === 'minha') {
+    DB.narrativasMinha.push(val);
+  }
+  inp.value = '';
+  saveDB();
+  renderNarrativas();
+}
+
+function showMunicipioInfo(nome) {
+  const m = DB.municipios.find(x => x.nome === nome);
+  if (!m) return;
+  alert(`📍 ${m.nome}\nEleitores: ${m.eleitores.toLocaleString('pt-BR')}\nStatus: ${m.status.toUpperCase()}`);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   COMANDO
+═══════════════════════════════════════════════════════════ */
+function initComando() {
+  renderCmdKpis();
+  renderCmdBriefing();
+  renderCmdMapaOperacoes();
+  renderEquipes();
+  renderIntelFeed();
+  renderAcoes();
+  updateCmdDatetime();
+  setInterval(updateCmdDatetime, 60000);
+}
+
+function updateCmdDatetime() {
+  const now = new Date();
+  const days = ['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
+  document.getElementById('cmd-datetime').textContent =
+    `${days[now.getDay()]}, ${now.toLocaleDateString('pt-BR')} · Atualizado ${now.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'})}`;
+}
+
+function renderCmdKpis() {
+  const c = DB.campanha;
+  const pct = ((c.controlados / c.meta) * 100).toFixed(1);
+  const deficit = c.meta - c.projecao;
+  
+  document.getElementById('cmd-meta').textContent = (c.meta/1000).toFixed(0) + 'K';
+  document.getElementById('cmd-controlados').textContent = c.controlados.toLocaleString('pt-BR');
+  document.getElementById('cmd-pct-meta').textContent = pct + '% da meta';
+  document.getElementById('cmd-projecao').textContent = (c.projecao/1000).toFixed(0) + 'K';
+  document.getElementById('cmd-deficit').textContent = '-' + (deficit/1000).toFixed(0) + 'K';
+  
+  // Progress
+  document.getElementById('cmd-progress-val').textContent = c.controlados.toLocaleString('pt-BR');
+  document.getElementById('cmd-progress-total').textContent = c.meta.toLocaleString('pt-BR');
+  document.getElementById('cmd-progress-pct').textContent = pct + '%';
+  document.getElementById('cmd-progress-bar').style.width = Math.min(100, parseFloat(pct)) + '%';
+  document.getElementById('cmd-meta-label').textContent = c.meta.toLocaleString('pt-BR') + ' 🏆';
+  
+  // Territorial
+  const consolidados = DB.equipes.filter(e => e.status === 'ativa').length;
+  const total = DB.equipes.length;
+}
+
+function renderCmdBriefing() {
+  const c = DB.campanha;
+  const pct = ((c.controlados / c.meta) * 100).toFixed(0);
+  const paradas = DB.equipes.filter(e => e.status === 'parada');
+  
+  document.getElementById('cmd-briefing-text').innerHTML = `
+    <p style="font-family:var(--font-data);font-size:13px;color:var(--text2);line-height:1.8">
+      No ritmo atual de captação, a campanha atinge aproximadamente <strong>${Math.round(pct*1.55)}% da meta</strong> até a eleição.
+      Para reverter o cenário, é necessário aumentar a mobilização semanal em <strong>40%</strong> e
+      reativar os <strong>${paradas.length} territórios abandonados</strong> que representam eleitores sem contato.
+      A prioridade #1 hoje é <strong>${paradas.map(e=>e.cidade).join(' e ') || 'manter as equipes ativas'}</strong> —
+      cada dia de inação nesses territórios consolida a vantagem do adversário.
+    </p>
+  `;
+  
+  // Insights
+  const insights = [
+    { nivel:'red', titulo: paradas[0] ? `${paradas[0].cidade} — Colapso Operacional Crítico` : 'Atenção: Equipes Lentas', texto: paradas[0] ? `<strong>30 dias sem atividade.</strong> Equipe parada. ${paradas[0].cidade} tem milhares de eleitores e o adversário realizou eventos na cidade este mês.<br><br><strong>→ Ação recomendada:</strong> Enviar coordenador reserva + liderança local em até 48h. Cada dia de inação custa eleitores de influência.` : 'Intensificar operações nas equipes com baixa eficiência.' },
+    { nivel:'amber', titulo:'Ji-Paraná — Adversário Avançando', texto:'Comício grande do adversário detectado. Equipe Bravo caiu <strong>8% em mobilização</strong> na última semana.<br><br><strong>→ Ação recomendada:</strong> Contra-ofensiva em 72h: evento com liderança local + blitz no bairro Nova Brasília (7.000 eleitores).' },
+    { nivel:'green', titulo:'Ariquemes — Oportunidade de Expansão', texto:'Equipe Charlie com <strong>85% de eficiência</strong> — melhor do estado. Volume alto de eleitores neutros. Base receptiva.<br><br><strong>→ Ação recomendada:</strong> Dobrar investimento. Replicar método da Equipe Charlie. Agendar visita do candidato em 7 dias.' },
+    { nivel:'amber', titulo:'Porto Velho — Estoque Crítico de Material', texto:'Santinhos abaixo de <strong>20% do estoque ideal</strong>. Equipe Alpha ativa com boa eficiência, mas material acaba em ~5 dias.<br><br><strong>→ Ação recomendada:</strong> Reposição urgente. Priorizar distribuição no Novo Horizonte (8.000 eleitores).' }
+  ];
+  
+  const icons = { red:'🔴', amber:'⚠️', green:'🟢', cyan:'📦' };
+  document.getElementById('cmd-insights').innerHTML = insights.map(i => `
+    <div class="alert-item ${i.nivel}" style="margin-bottom:12px">
+      <div class="alert-icon">${icons[i.nivel]}</div>
+      <div class="alert-body">
+        <h4>${i.titulo}</h4>
+        <p>${i.texto}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderCmdMapaOperacoes() {
+  const svg = document.getElementById('cmd-map-svg');
+  if (!svg) return;
+  
+  const statusColors = { ativa:'#00ff88', lenta:'#ffb800', parada:'#ff3b57' };
+  
+  svg.innerHTML = `
+    <rect width="500" height="420" fill="#060f1e"/>
+    ${DB.municipios.map(m => {
+      const eq = DB.equipes.find(e => e.cidade === m.nome);
+      const col = eq ? statusColors[eq.status] : '#4a6a80';
+      const r = Math.max(20, Math.min(45, m.eleitores / 8000));
+      return `
+        <circle cx="${m.x}" cy="${m.y}" r="${r}" fill="${col}" fill-opacity="0.15" stroke="${col}" stroke-width="1.5"/>
+        <text x="${m.x}" y="${m.y+4}" text-anchor="middle" fill="${col}" font-family="IBM Plex Mono" font-size="10" font-weight="600">${m.nome.split(' ')[0]}</text>
+        ${eq ? `<text x="${m.x}" y="${m.y+16}" text-anchor="middle" fill="${col}" fill-opacity="0.8" font-family="IBM Plex Mono" font-size="9">${eq.nome}</text>` : ''}
+      `;
+    }).join('')}
+  `;
+  
+  document.getElementById('cmd-mapa-rec').innerHTML =
+    `<strong>Prioridade imediata:</strong> A zona sul do estado está completamente descoberta — <strong>22.000+ eleitores sem contato</strong>. Deslocar recursos para Vilhena e Rolim de Moura é mais estratégico que fortalecer áreas já consolidadas.`;
+}
+
+function renderEquipes() {
+  const ativas = DB.equipes.filter(e=>e.status==='ativa').length;
+  const lentas = DB.equipes.filter(e=>e.status==='lenta').length;
+  const paradas = DB.equipes.filter(e=>e.status==='parada').length;
+  
+  document.getElementById('eq-ativas-badge').textContent = ativas + ' ATIVAS';
+  document.getElementById('eq-lentas-badge').textContent = lentas + ' LENTAS';
+  document.getElementById('eq-paradas-badge').textContent = paradas + ' PARADAS';
+  
+  const statusColors = { ativa:'var(--green)', lenta:'var(--amber)', parada:'var(--red)' };
+  const statusLabel = { ativa:'ATIVA', lenta:'LENTA', parada:'PARADA' };
+  
+  document.getElementById('equipes-grid').innerHTML = DB.equipes.map(e => `
+    <div class="team-card">
+      <div class="flex-between mb-16">
+        <div>
+          <div class="team-name" style="color:${statusColors[e.status]}">Equipe ${e.nome}</div>
+          <div class="team-city">${e.cidade}</div>
+        </div>
+        <span class="badge ${e.status==='ativa'?'green':e.status==='lenta'?'amber':'red'}">${statusLabel[e.status]}</span>
+      </div>
+      <div class="team-stats">
+        <div class="team-stat">
+          <div class="team-stat-val" style="color:var(--cyan)">${e.tam}</div>
+          <div class="team-stat-label">Membros</div>
+        </div>
+        <div class="team-stat">
+          <div class="team-stat-val" style="color:var(--green)">${e.eleitores.toLocaleString('pt-BR')}</div>
+          <div class="team-stat-label">Eleitores</div>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-header"><span class="progress-label" style="font-size:11px">Mobilização</span><span class="progress-val">${e.mobilizacao}%</span></div>
+        <div class="progress-bar"><div class="progress-fill ${e.mobilizacao>=70?'green':e.mobilizacao>=40?'amber':'red'}" style="width:${e.mobilizacao}%"></div></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-header"><span class="progress-label" style="font-size:11px">Eficiência</span><span class="progress-val">${e.eficiencia}%</span></div>
+        <div class="progress-bar"><div class="progress-fill ${e.eficiencia>=70?'green':e.eficiencia>=40?'amber':'red'}" style="width:${e.eficiencia}%"></div></div>
+      </div>
+      <div style="font-family:var(--font-data);font-size:11px;color:var(--text2);margin-top:8px">Coord: ${e.coord}</div>
+      <div style="font-family:var(--font-data);font-size:11px;color:var(--text3)">Meta: ${e.meta.toLocaleString('pt-BR')} eleitores</div>
+      <div class="flex-row mt-16" style="gap:6px">
+        <button class="btn-sm btn-cyan" style="font-size:10px;flex:1" onclick="editarStatus(${e.id})">✎ Status</button>
+        <button class="btn-sm btn-red" style="font-size:10px;padding:6px 8px" onclick="removerEquipe(${e.id})">✕</button>
+      </div>
+    </div>
+  `).join('');
+  
+  const totalOp = DB.equipes.filter(e=>e.status==='ativa').length;
+  const melhor = DB.equipes.reduce((best, e) => e.eficiencia > best.eficiencia ? e : best, DB.equipes[0]);
+  document.getElementById('equipes-sintese').innerHTML = `
+    Das <strong>${DB.equipes.length} equipes cadastradas</strong>, apenas <strong>${totalOp} estão operacionais</strong> e somente
+    <strong>${melhor.nome} (${melhor.cidade}) opera com alta eficiência (${melhor.eficiencia}%)</strong>.
+    O modelo operacional da Equipe ${melhor.nome} deve ser documentado e replicado como referência.
+  `;
+}
+
+function renderIntelFeed() {
+  document.getElementById('intel-feed').innerHTML = DB.intel.map(i => `
+    <div class="intel-item">
+      <div class="intel-time">${i.hora}</div>
+      <div class="intel-dot ${i.nivel}"></div>
+      <div class="intel-text">${i.texto}</div>
+    </div>
+  `).join('');
+}
+
+function renderAcoes() {
+  const now = new Date();
+  document.getElementById('acoes-generated-at').textContent =
+    `GERADO PELO COMANDO ÀS 06:00 • ATUALIZADO ÀS ${now.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'})}`;
+  
+  const urgentes = DB.acoes.filter(a=>a.prioridade==='urgente').length;
+  document.getElementById('acoes-resumo').innerHTML =
+    `<strong>Resumo executivo:</strong> A campanha tem <strong>${urgentes} ações urgentes</strong> hoje.
+    ${urgentes > 2 ? 'Três ações são inegociáveis: resolver os territórios descobertos, responder ao adversário em Ji-Paraná, e repor material em Porto Velho.' : 'Manter foco nas prioridades listadas abaixo e atualizar o status ao longo do dia.'}`;
+  
+  const priorityOrder = { urgente:0, alto:1, medio:2 };
+  const sorted = [...DB.acoes].sort((a,b) => priorityOrder[a.prioridade] - priorityOrder[b.prioridade]);
+  
+  document.getElementById('acoes-list').innerHTML = sorted.map(a => `
+    <div class="action-item" id="acao-${a.id}">
+      <div class="action-priority ${a.prioridade}">${a.prioridade.toUpperCase()}</div>
+      <div class="action-body" style="flex:1">
+        <h4>${a.titulo}</h4>
+        <p>${a.detalhes}</p>
+        <div class="alert-meta" style="margin-top:4px">${a.cidade} · Resp: ${a.resp}</div>
+      </div>
+      <div class="action-check ${a.done?'done':''}" onclick="toggleAcao(${a.id})">${a.done?'✓':''}</div>
+    </div>
+  `).join('');
+}
+
+function gerarOrdemDia() {
+  // Reset done status for all actions
+  DB.acoes.forEach(a => a.done = false);
+  saveDB();
+  renderAcoes();
+}
+
+function renderCmdCharts() {
+  const c = DB.campanha;
+  const ctxCen = document.getElementById('chart-cenarios');
+  if (ctxCen) {
+    if (charts.cenarios) charts.cenarios.destroy();
+    const pessimista = Math.round(c.projecao * 0.78);
+    const realista = Math.round(c.projecao * 1.21);
+    const otimista = Math.round(c.meta * 1.04);
+    charts.cenarios = new Chart(ctxCen, {
+      type:'bar',
+      data:{
+        labels:['Pessimista','Realista','Otimista','Meta'],
+        datasets:[{
+          data:[pessimista, realista, otimista, c.meta],
+          backgroundColor:['rgba(255,59,87,0.5)','rgba(255,184,0,0.5)','rgba(0,255,136,0.5)','rgba(0,212,255,0.3)'],
+          borderColor:['#ff3b57','#ffb800','#00ff88','#00d4ff'],
+          borderWidth:2
+        }]
+      },
+      options:{responsive:true, scales:{ x:{ticks:{color:'#8aaabf',font:{family:'IBM Plex Mono',size:11}}, grid:{color:'rgba(26,48,80,0.5)'}}, y:{ticks:{color:'#4a6a80',callback:v=>v.toLocaleString('pt-BR')}, grid:{color:'rgba(26,48,80,0.5)'}} }, plugins:{legend:{display:false}} }
+    });
+    document.getElementById('stat-pess').textContent = pessimista.toLocaleString('pt-BR');
+    document.getElementById('stat-real').textContent = realista.toLocaleString('pt-BR');
+    document.getElementById('stat-otim').textContent = otimista.toLocaleString('pt-BR');
+  }
+  
+  const ctxMob = document.getElementById('chart-mobilizacao');
+  if (ctxMob) {
+    if (charts.mobilizacao) charts.mobilizacao.destroy();
+    charts.mobilizacao = new Chart(ctxMob, {
+      type:'radar',
+      data:{
+        labels: DB.equipes.map(e => e.nome),
+        datasets:[
+          { label:'Mobilização', data:DB.equipes.map(e=>e.mobilizacao), borderColor:'#00d4ff', backgroundColor:'rgba(0,212,255,0.1)', pointBackgroundColor:'#00d4ff' },
+          { label:'Eficiência', data:DB.equipes.map(e=>e.eficiencia), borderColor:'#00ff88', backgroundColor:'rgba(0,255,136,0.1)', pointBackgroundColor:'#00ff88' }
+        ]
+      },
+      options:{responsive:true, scales:{ r:{ ticks:{color:'#4a6a80',backdropColor:'transparent'}, grid:{color:'rgba(26,48,80,0.5)'}, pointLabels:{color:'#8aaabf',font:{family:'IBM Plex Mono',size:11}}, min:0, max:100 } }, plugins:{legend:{labels:{color:'#8aaabf',font:{family:'IBM Plex Mono',size:11}}}}}
+    });
+  }
+}
+
+function addEquipe() {
+  const eq = {
+    id: Date.now(),
+    nome: document.getElementById('eq-nome').value,
+    cidade: document.getElementById('eq-cidade').value,
+    coord: document.getElementById('eq-coord').value,
+    tam: parseInt(document.getElementById('eq-tam').value) || 0,
+    status: document.getElementById('eq-status').value,
+    mobilizacao: 0,
+    eficiencia: 0,
+    eleitores: 0,
+    meta: parseInt(document.getElementById('eq-meta').value) || 5000
+  };
+  if (!eq.nome || !eq.cidade) return;
+  DB.equipes.push(eq);
+  saveDB();
+  closeModal('modal-add-equipe');
+  renderEquipes();
+}
+
+function removerEquipe(id) {
+  if (confirm('Remover equipe?')) {
+    DB.equipes = DB.equipes.filter(e => e.id !== id);
+    saveDB();
+    renderEquipes();
+  }
+}
+
+function editarStatus(id) {
+  const eq = DB.equipes.find(e => e.id === id);
+  if (!eq) return;
+  const newStatus = prompt('Novo status (ativa/lenta/parada):', eq.status);
+  if (newStatus && ['ativa','lenta','parada'].includes(newStatus)) {
+    eq.status = newStatus;
+    saveDB();
+    renderEquipes();
+  }
+}
+
+function addAcao() {
+  const ac = {
+    id: Date.now(),
+    titulo: document.getElementById('ac-titulo').value,
+    cidade: document.getElementById('ac-cidade').value,
+    prioridade: document.getElementById('ac-prioridade').value,
+    resp: document.getElementById('ac-resp').value,
+    detalhes: document.getElementById('ac-detalhes').value,
+    done: false
+  };
+  if (!ac.titulo) return;
+  DB.acoes.push(ac);
+  saveDB();
+  closeModal('modal-add-acao');
+  renderAcoes();
+}
+
+function toggleAcao(id) {
+  const ac = DB.acoes.find(a => a.id === id);
+  if (ac) {
+    ac.done = !ac.done;
+    saveDB();
+    renderAcoes();
+  }
+}
+
+function updateVotos() {
+  const votos = parseInt(document.getElementById('up-votos').value);
+  const meta = parseInt(document.getElementById('up-meta').value);
+  const proj = parseInt(document.getElementById('up-projecao').value);
+  if (votos) DB.campanha.controlados = votos;
+  if (meta) DB.campanha.meta = meta;
+  if (proj) DB.campanha.projecao = proj;
+  saveDB();
+  closeModal('modal-update-votos');
+  renderCmdKpis();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════════════════════ */
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+// Close on overlay click
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => {
+    if (e.target === o) o.classList.remove('open');
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════ */
+loadDB();
+
+// Pre-load login fields for demo
+document.getElementById('inp-user').value = 'admin';
+document.getElementById('inp-pass').value = 'admin123';
+
+// Enter key on login
+</script>
+</body>
+</html>
