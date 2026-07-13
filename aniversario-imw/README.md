@@ -4,6 +4,20 @@ Aplicativo web **colaborativo** para organizar o aniversário da Igreja Metodist
 Wesleyana (26 de julho de 2026, 19h). Todas as pessoas com o link veem e editam
 **a mesma lista**, em qualquer aparelho — **sem login e sem senha**.
 
+## 🔗 Acesso
+
+- **Link para compartilhar (estável):**
+  `https://yicembynuhdhtmhjpahd.supabase.co/functions/v1/checklist-imw`
+  — redireciona sempre para a versão publicada mais recente.
+- Link direto (CDN, acompanha esta branch):
+  `https://raw.githack.com/luizfernandoCA/teste/claude/church-birthday-checklist-xr9whg/aniversario-imw/index.html`
+- Melhor opção definitiva: publicar na **Vercel** (instruções abaixo).
+
+> Nota técnica: o Supabase não permite servir HTML diretamente do domínio
+> `*.supabase.co` (medida anti-phishing — força `text/plain` + CSP sandbox).
+> Por isso a Edge Function `checklist-imw` responde com redirecionamento 302
+> para o CDN em vez de entregar a página ela mesma.
+
 ## ✨ Funcionalidades
 
 - Lista compartilhada em tempo real (sincroniza sozinha a cada poucos segundos)
